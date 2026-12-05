@@ -38,13 +38,6 @@ function squareBaseUrl(environment: SquareEnvironment): string {
 }
 
 export async function createGroupCheckoutLink(input: GroupCheckoutInput): Promise<GroupCheckoutResult> {
-  const accessToken = process.env.SQUARE_ACCESS_TOKEN;
-  const locationId = process.env.SQUARE_LOCATION_ID;
-  const environment = squareEnvironment();
-
-  if (!accessToken || !locationId) {
-    throw new Error("Square credentials are not configured.");
-  }
   if (!/^\d{4}-\d{2}-\d{2}$/.test(input.dateISO)) {
     throw new Error("Invalid appointment date.");
   }
@@ -53,22 +46,52 @@ export async function createGroupCheckoutLink(input: GroupCheckoutInput): Promis
   }
 
   const amount = groupVisitTotal(input.region, input.composition, input.dateISO);
+  return createSquareCheckout({
+    amount,
+    name: "Go Chiro Mobile Group Visit",
+    note: `Group Visit — ${input.dateISO}; ${input.composition.newCount} new, ${input.composition.existingCount} existing`,
+    idempotencyKey: input.idempotencyKey,
+    buyerEmail: input.buyerEmail,
+  });
+}
+
+export function giftSquareEnabled() {
+  return process.env.GIFT_CHECKOUT_ENABLED === "true" &&
+    Boolean(process.env.SQUARE_ACCESS_TOKEN && process.env.SQUARE_LOCATION_ID) &&
+    (process.env.SQUARE_ENVIRONMENT === "sandbox" || process.env.SQUARE_ENVIRONMENT === "production");
+}
+
+export async function createSquareCheckout(input: {
+  amount: number;
+  name: string;
+  note: string;
+  idempotencyKey?: string;
+  buyerEmail?: string;
+  redirectUrl?: string;
+}): Promise<GroupCheckoutResult> {
+  const accessToken = process.env.SQUARE_ACCESS_TOKEN;
+  const locationId = process.env.SQUARE_LOCATION_ID;
+  const environment = squareEnvironment();
+
+  if (!accessToken || !locationId) {
+    throw new Error("Square credentials are not configured.");
+  }
   const squareBody: Record<string, unknown> = {
     idempotency_key: input.idempotencyKey || crypto.randomUUID(),
-    description: "Go Chiro Mobile Group Visit",
+    description: input.name,
     quick_pay: {
-      name: "Go Chiro Mobile Group Visit",
-      price_money: {
-        amount: Math.round(amount * 100),
-        currency: "USD",
-      },
+      name: input.name,
+      price_money: { amount: Math.round(input.amount * 100), currency: "USD" },
       location_id: locationId,
     },
-    payment_note: `Group Visit — ${input.dateISO}; ${input.composition.newCount} new, ${input.composition.existingCount} existing`,
+    payment_note: input.note,
   };
 
   if (input.buyerEmail?.trim()) {
     squareBody.pre_populated_data = { buyer_email: input.buyerEmail.trim() };
+  }
+  if (input.redirectUrl) {
+    squareBody.checkout_options = { redirect_url: input.redirectUrl };
   }
 
   const response = await fetch(`${squareBaseUrl(environment)}/v2/online-checkout/payment-links`, {
@@ -96,7 +119,7 @@ export async function createGroupCheckoutLink(input: GroupCheckoutInput): Promis
 
   return {
     url: data.payment_link.url,
-    amount,
+    amount: input.amount,
     paymentLinkId: data.payment_link.id,
     orderId: data.payment_link.order_id,
     environment,
