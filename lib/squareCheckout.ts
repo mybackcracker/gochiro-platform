@@ -55,10 +55,26 @@ export async function createGroupCheckoutLink(input: GroupCheckoutInput): Promis
   });
 }
 
+export function giftSquareEnvironment(): SquareEnvironment | undefined {
+  const env = process.env;
+  if (!env.SQUARE_ACCESS_TOKEN || !env.SQUARE_LOCATION_ID) return;
+
+  if (env.VERCEL_ENV === "preview" &&
+      env.VERCEL_GIT_COMMIT_REF === "proposal/christmas-gift-visits") {
+    const enabled = env.GIFT_CHECKOUT_ENABLED ?? env.gift_checkout_enabled;
+    const environment = env.square_environment ?? env.SQUARE_ENVIRONMENT;
+    if (enabled?.trim() === "true" && environment?.trim() === "sandbox") return "sandbox";
+    return;
+  }
+
+  if (env.GIFT_CHECKOUT_ENABLED !== "true") return;
+  if (env.SQUARE_ENVIRONMENT === "sandbox" || env.SQUARE_ENVIRONMENT === "production") {
+    return env.SQUARE_ENVIRONMENT;
+  }
+}
+
 export function giftSquareEnabled() {
-  return process.env.GIFT_CHECKOUT_ENABLED === "true" &&
-    Boolean(process.env.SQUARE_ACCESS_TOKEN && process.env.SQUARE_LOCATION_ID) &&
-    (process.env.SQUARE_ENVIRONMENT === "sandbox" || process.env.SQUARE_ENVIRONMENT === "production");
+  return giftSquareEnvironment() !== undefined;
 }
 
 export async function createSquareCheckout(input: {
@@ -68,10 +84,11 @@ export async function createSquareCheckout(input: {
   idempotencyKey?: string;
   buyerEmail?: string;
   redirectUrl?: string;
+  environment?: SquareEnvironment;
 }): Promise<GroupCheckoutResult> {
   const accessToken = process.env.SQUARE_ACCESS_TOKEN;
   const locationId = process.env.SQUARE_LOCATION_ID;
-  const environment = squareEnvironment();
+  const environment = input.environment ?? squareEnvironment();
 
   if (!accessToken || !locationId) {
     throw new Error("Square credentials are not configured.");

@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { SCHEMA_SITE_URL } from "@/lib/businessSchema";
 import { giftDayLabel, giftPrice } from "@/lib/giftPricing";
-import { createSquareCheckout, giftSquareEnabled } from "@/lib/squareCheckout";
+import { createSquareCheckout, giftSquareEnvironment } from "@/lib/squareCheckout";
 
 export async function POST(request: NextRequest) {
   if (request.headers.get("sec-fetch-site") === "cross-site" ||
@@ -10,7 +10,8 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Start checkout from the gift page." }, { status: 403 });
   }
 
-  if (!giftSquareEnabled()) {
+  const environment = giftSquareEnvironment();
+  if (!environment) {
     return NextResponse.json({ error: "Please text us to arrange payment." }, { status: 503 });
   }
 
@@ -28,6 +29,7 @@ export async function POST(request: NextRequest) {
   try {
     const checkout = await createSquareCheckout({
       name,
+      environment,
       amount: price.amount,
       idempotencyKey: `gift-${reference}`,
       note: `Gift ${reference.slice(0, 12)} | ${giftDayLabel(price.day)} | ${price.region} | ${price.count} total / ${price.newCount} first-time visits`,
