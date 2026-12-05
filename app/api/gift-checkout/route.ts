@@ -17,7 +17,8 @@ export async function POST(request: NextRequest) {
   const body = await request.json().catch(() => null);
   const price = giftPrice(body?.selection);
   const attempt = body?.attempt;
-  if (price.status !== "priced" || typeof attempt !== "string" ||
+  if (price.status !== "priced" || price.day !== "weekday" ||
+      price.newCount !== price.count || typeof attempt !== "string" ||
       !/^[0-9a-f-]{36}$/i.test(attempt)) {
     return NextResponse.json({ error: "Please check the gift details and try again." }, { status: 400 });
   }

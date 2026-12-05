@@ -1,41 +1,35 @@
 "use client";
 
-import { useRef, useState, type FormEvent } from "react";
-import { GIFT_DAYS, giftDayLabel, giftPrice, type GiftSelection } from "@/lib/giftPricing";
+import { useRef, useState } from "react";
+import { giftDayLabel, giftPrice, type GiftSelection } from "@/lib/giftPricing";
 import { BUSINESS_PHONE } from "@/lib/gochiro";
 
 const fieldClass = "mt-2 w-full rounded-lg border border-line bg-white px-3 py-2.5 font-normal text-ink";
 const buttonClass = "inline-flex min-h-11 items-center justify-center rounded-lg bg-navy px-5 py-2.5 font-bold text-white disabled:opacity-50";
-const initialSelection: GiftSelection = { zip: "", count: 1, newCount: null, day: "" };
+const initialSelection: GiftSelection = { zip: "", count: 0, newCount: 0, day: "weekday" };
 
 export default function GiftForm({ squareEnabled }: { squareEnabled: boolean }) {
   const [selection, setSelection] = useState(initialSelection);
-  const [submitted, setSubmitted] = useState(false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const attempt = useRef<string | null>(null);
+  const coverage = giftPrice({ ...selection, count: 1, newCount: 1 });
+  const covered = coverage.status === "priced";
+  const showQuote = selection.zip.length === 5 && !covered;
   const price = giftPrice(selection);
   const visit = selection.count === 1 ? "House Call for One" : selection.count === 2 ? "House Call for Two" : "Small-Group Visit";
   const message = [
-    `Hi, I'd like to buy a Go Chiro Mobile gift certificate for a ${visit}.`,
+    `Hi, I'd like to buy a Go Chiro Mobile gift certificate.`,
     `ZIP: ${selection.zip || "unsure"}.`,
-    `People: ${selection.count}.`,
-    `New to the practice: ${selection.newCount ?? "unsure"}.`,
-    `Visit day: ${selection.day ? giftDayLabel(selection.day) : "unsure"}.`,
+    selection.count ? `Weekday visit for ${selection.count} new patient(s).` : "",
     "Can you confirm the price and payment options?",
-  ].join(" ");
+  ].filter(Boolean).join(" ");
   const textLink = `sms:+16104940412?body=${encodeURIComponent(message)}`;
 
   function update(change: Partial<GiftSelection>) {
     setSelection({ ...selection, ...change });
-    setSubmitted(false);
     setError("");
     attempt.current = null;
-  }
-
-  function showPrice(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setSubmitted(true);
   }
 
   async function checkout() {
@@ -65,65 +59,50 @@ export default function GiftForm({ squareEnabled }: { squareEnabled: boolean }) 
   return (
     <div className="rounded-2xl border border-line bg-white p-5 sm:p-8">
       <h2 className="text-2xl font-extrabold text-ink">Choose a gift visit</h2>
-      <form onSubmit={showPrice} className="mt-5">
-        <fieldset disabled={busy} className="grid gap-5 sm:grid-cols-2">
-          <label className="font-semibold">
-            Gift visit
+      <p className="mt-2 text-sm text-muted">Weekday visits for people new to Go Chiro Mobile.</p>
+      <fieldset disabled={busy} className="mt-5 grid gap-5 sm:grid-cols-2">
+        <label className="font-semibold sm:col-span-2">
+          Enter the ZIP code where the visit will take place to see pricing
+          <input className={fieldClass} value={selection.zip} inputMode="numeric" autoComplete="postal-code"
+            maxLength={5}
+            onChange={(event) => update({ zip: event.target.value.replace(/\D/g, "") })} />
+        </label>
+        {covered && (
+          <label className="font-semibold sm:col-span-2">
+            Who is the gift for?
             <select className={fieldClass} value={Math.min(selection.count, 3)}
-              onChange={(event) => update({ count: Number(event.target.value), newCount: null })}>
-              <option value={1}>House Call for One</option>
-              <option value={2}>House Call for Two</option>
-              <option value={3}>Small-Group Visit</option>
+              onChange={(event) => {
+                const count = Number(event.target.value);
+                update({ count, newCount: count });
+              }}>
+              <option value={0}>Choose a visit</option>
+              <option value={1}>One person</option>
+              <option value={2}>Two people</option>
+              <option value={3}>Group visit</option>
             </select>
           </label>
+        )}
+        {covered && selection.count >= 3 && (
           <label className="font-semibold">
-            ZIP code where we’ll visit
-            <input className={fieldClass} value={selection.zip} inputMode="numeric" autoComplete="postal-code"
-              pattern="[0-9]{5}" maxLength={5} required
-              onChange={(event) => update({ zip: event.target.value.replace(/\D/g, "") })} />
-          </label>
-          {selection.count >= 3 && (
-            <label className="font-semibold">
-              People at the same address
-              <select className={fieldClass} value={selection.count}
-                onChange={(event) => update({ count: Number(event.target.value), newCount: null })}>
-                {[3, 4, 5, 6].map((count) => <option key={count}>{count}</option>)}
-              </select>
-            </label>
-          )}
-          <label className="font-semibold">
-            {selection.count === 1 ? "Have they visited us in the past 12 months?" : "How many are new to Go Chiro Mobile?"}
-            <select className={fieldClass} value={selection.newCount ?? ""}
-              onChange={(event) => update({ newCount: event.target.value === "" ? null : Number(event.target.value) })}>
-              <option value="">I’m not sure</option>
-              {Array.from({ length: selection.count + 1 }, (_, count) => (
-                <option key={count} value={count}>
-                  {selection.count > 1 ? count : count === 0 ? "Returning patient" : "First visit or more than 12 months ago"}
-                </option>
-              ))}
+            People at the same address
+            <select className={fieldClass} value={selection.count}
+              onChange={(event) => {
+                const count = Number(event.target.value);
+                update({ count, newCount: count });
+              }}>
+              {[3, 4, 5, 6].map((count) => <option key={count}>{count}</option>)}
             </select>
           </label>
-          <label className="font-semibold">
-            Day the gift should cover
-            <select className={fieldClass} value={selection.day}
-              onChange={(event) => update({ day: event.target.value as GiftSelection["day"] })}>
-              <option value="">I’m not sure</option>
-              {GIFT_DAYS.map((day) => <option key={day} value={day}>{giftDayLabel(day)}</option>)}
-            </select>
-          </label>
-          {selection.count > 1 && (
-            <p className="text-sm text-muted sm:col-span-2">
-              Two-person and small-group visits take place at one address and are designed for routine care and wellness. For an injury or a significant new complaint, ask about an individual visit.
-            </p>
-          )}
-          <div className="sm:col-span-2">
-            <button type="submit" className={buttonClass}>See the visit price</button>
-          </div>
-        </fieldset>
-      </form>
+        )}
+        {covered && selection.count > 1 && (
+          <p className="text-sm text-muted sm:col-span-2">
+            Everyone receiving care must be new to Go Chiro Mobile. Two-person and small-group visits take place at one address and are designed for routine care and wellness. For an injury or a significant new complaint, ask about an individual visit.
+          </p>
+        )}
+      </fieldset>
 
       <div aria-live="polite">
-        {submitted && (
+        {(showQuote || price.status === "priced") && (
           <div className="mt-6 rounded-xl bg-cream p-5">
             {price.status === "priced" ? (
               <>
@@ -138,9 +117,7 @@ export default function GiftForm({ squareEnabled }: { squareEnabled: boolean }) 
               </>
             ) : (
               <p className="font-semibold text-ink">
-                {price.status === "outside-pa"
-                  ? "Please text us to confirm whether we can visit this location."
-                  : "Text us for a confirmed price before paying."}
+                Please text us to confirm whether we can visit this location.
               </p>
             )}
             {error && <p role="alert" className="mt-3 text-sm font-semibold text-red-800">{error}</p>}

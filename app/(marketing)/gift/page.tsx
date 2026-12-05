@@ -19,7 +19,7 @@ export default async function GiftPage() {
           <p className="mb-3 text-sm font-bold uppercase tracking-wider text-white/85">Christmas gift certificates</p>
           <H1 onDark>Give a house call.</H1>
           <Lede onDark className="mt-5 max-w-xl">
-            Dr. David DeFries brings the chiropractic table to them. You cover the visit now, and they choose when to schedule.
+            Dr. David DeFries brings the chiropractic table to them. You cover the visit now, and they can schedule a weekday appointment.
           </Lede>
         </Container>
       </Section>
