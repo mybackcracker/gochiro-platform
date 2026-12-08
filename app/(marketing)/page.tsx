@@ -1,19 +1,18 @@
-import { SERVICE_AREA_STATEMENT } from "@/lib/serviceArea";
-import PageSearchSchema from "@/components/PageSearchSchema";
 import Image from "next/image";
 import Link from "next/link";
 import type { Metadata } from "next";
+import PageSearchSchema from "@/components/PageSearchSchema";
 import ZipChecker from "@/components/ZipChecker";
 import { SHOULDER_EXERCISE_IMAGE, DOCTOR_PORTRAIT_IMAGE } from "@/lib/images";
 import JsonLd from "@/components/JsonLd";
 import { localBusinessSchema } from "@/lib/businessSchema";
 import { LOCAL_AREAS } from "@/lib/localAreas";
-import Testimonials from "@/components/Testimonials";
+import { GOOGLE_BUSINESS_PROFILE_URL, TESTIMONIALS } from "@/lib/testimonials";
 import styles from "./home.module.css";
 
 const title = "Mobile Chiropractor in Delaware County, PA & Surrounding Areas";
 const description =
-  "Mobile chiropractic evaluation and hands-on treatment with Dr. David DeFries, DC, at home or work in Delaware County and surrounding areas. Check availability and fees.";
+  "Dr. David DeFries brings chiropractic care to homes, workplaces and events in Delaware County, Chester County and Philadelphia by arrangement. Check availability and fees.";
 
 export const metadata: Metadata = {
   alternates: { canonical: "/" },
@@ -21,39 +20,14 @@ export const metadata: Metadata = {
   description,
 };
 
-const principles = [
-  {
-    title: "Evaluation and hands-on treatment",
-    text: "Your visit begins with an examination. Treatment is based on what the examination finds.",
-  },
-  {
-    title: "The equipment comes to you",
-    text: "Dr. DeFries brings the chiropractic table and equipment to your home or workplace.",
-  },
-  {
-    title: "Understand your next steps",
-    text: "Get an explanation of the findings and practical guidance for what to do between visits.",
-  },
+const concerns = [
+  { name: "Back pain", href: "/conditions/low-back-pain" },
+  { name: "Neck pain & stiffness", href: "/conditions/neck-pain" },
+  { name: "Shoulder pain", href: "/conditions/shoulder-pain" },
+  { name: "Hip pain", href: "/conditions/hip-pain" },
+  { name: "Knee pain", href: "/conditions/knee-pain" },
+  { name: "Arm, wrist & hand discomfort", href: "/conditions/wrist-hand-pain" },
 ];
-
-const steps = [
-  {
-    title: "Start with your goals",
-    text: "We discuss your concerns and evaluate how the problem affects your movement and everyday activities.",
-  },
-  {
-    title: "Choose care thoughtfully",
-    text: "When appropriate, treatment is based on the examination and may include adjustments, soft tissue work, or guided movement.",
-  },
-  {
-    title: "Leave understanding your next step",
-    text: "You learn what we found, what you can do between visits, and whether further care makes sense for you.",
-  },
-];
-
-function Arrow() {
-  return <span aria-hidden="true">↗</span>;
-}
 
 export default function HomePage() {
   return (
@@ -61,147 +35,105 @@ export default function HomePage() {
       <PageSearchSchema path="/" name={title} description={description} />
       <JsonLd data={localBusinessSchema(Object.values(LOCAL_AREAS))} />
       <div className={styles.home}>
-        <section className={styles.hero}>
-          <div className={styles.wrap}>
-            <div className={styles.heroGrid}>
-              <div className={styles.heroCopy}>
-                <p className={styles.eyebrow}>Go Chiro Mobile</p>
-                <h1>Mobile Chiropractor in Delaware County, PA &amp; Surrounding Areas</h1>
-                <p className={styles.tagline}>Get chiropractic care at home or work.</p>
-                <p className={styles.lead}>
-                  Dr. David DeFries, DC brings one-on-one evaluation and hands-on treatment
-                  to you—for back pain, neck pain, stiffness, and difficulty moving comfortably.
-                </p>
-                <p className={styles.area}>{SERVICE_AREA_STATEMENT}</p>
-                <div className={styles.actions}>
-                  <Link className={styles.primary} href="#service-area">
-                    Check Availability &amp; Fees
-                  </Link>
-                  <Link className={styles.outline} href="#mobile-care">
-                    Learn About Mobile Care
-                  </Link>
-                </div>
+        <section className={styles.hero} aria-labelledby="home-heading">
+          <div className={`${styles.wrap} ${styles.heroGrid}`}>
+            <div className={styles.heroCopy}>
+              <p className={styles.eyebrow}>Go Chiro Mobile · Dr. David DeFries</p>
+              <h1 id="home-heading">Chiropractic care.<br /><span>Where you are.</span></h1>
+              <p className={styles.lead}>At home. At work. At your next event.</p>
+              <p className={styles.area}>
+                Mobile chiropractor serving Delaware County and surrounding areas,
+                including Chester County. Philadelphia visits by arrangement.
+              </p>
+              <div className={styles.booking} id="service-area" role="region" aria-labelledby="booking-heading">
+                <h2 id="booking-heading">Check availability &amp; fees</h2>
+                <div className={styles.zip}><ZipChecker /></div>
               </div>
-              <div className={styles.heroPhoto}>
-                <Image
-                  src={SHOULDER_EXERCISE_IMAGE.src}
-                  alt={SHOULDER_EXERCISE_IMAGE.alt}
-                  fill
-                  priority
-                  sizes="(min-width: 900px) 45vw, 100vw"
-                  className={styles.photo}
-                />
-              </div>
+              <p className={styles.contact}>Questions? <a href="sms:+16104940412">Text</a> or <a href="tel:+16104940412">call 610-494-0412</a>.</p>
             </div>
+            <figure className={styles.heroPhoto}>
+              <Image
+                src={SHOULDER_EXERCISE_IMAGE.src}
+                alt={SHOULDER_EXERCISE_IMAGE.alt}
+                fill
+                preload
+                sizes="(min-width: 1200px) 520px, (min-width: 900px) 44vw, calc(100vw - 40px)"
+                className={styles.photo}
+              />
+              <figcaption className={styles.photoCaption}>Dr. David DeFries, DC <span>Chiropractic care brought to you</span></figcaption>
+            </figure>
           </div>
         </section>
 
-        <section className={[styles.wrap, styles.section].join(" ")} id="mobile-care" aria-labelledby="approach-heading">
-          <div className={styles.sectionHeading}>
+        <section className={styles.groupSection} aria-labelledby="group-heading">
+          <div className={`${styles.wrap} ${styles.groupGrid}`}>
             <div>
-              <p className={styles.eyebrow}>My approach to care</p>
-              <h2 id="approach-heading">Chiropractic care that looks beyond where it hurts</h2>
+              <p className={styles.eyebrow}>Family &amp; friends</p>
+              <h2 id="group-heading">One location.<br />Your group.</h2>
             </div>
-            <p>
-              Care at your location includes evaluation, appropriate treatment, and an
-              explanation of what comes next.
-            </p>
-          </div>
-          <div className={styles.people}>
-            {principles.map((item, i) => (
-              <div className={styles.person} key={item.title}>
-                <span className={styles.number}>0{i + 1}</span>
-                <h3>{item.title}</h3>
-                <p>{item.text}</p>
-              </div>
-            ))}
-          </div>
-          <Link href="/philosophy" className={styles.textLink}>
-            Read my philosophy of care <Arrow />
-          </Link>
-        </section>
-
-        <section className={[styles.wrap, styles.doctor].join(" ")} aria-labelledby="doctor-heading">
-          <div className={styles.doctorPhoto}>
-            <Image
-              src={DOCTOR_PORTRAIT_IMAGE.src}
-              alt={DOCTOR_PORTRAIT_IMAGE.alt}
-              fill
-              sizes="(min-width: 900px) 35vw, 100vw"
-              className={styles.photo}
-            />
-          </div>
-          <div className={styles.doctorCopy}>
-            <p className={styles.eyebrow}>Meet your chiropractor</p>
-            <h2 id="doctor-heading">Experience matters.<br />So does being heard.</h2>
-            <p>
-              I&apos;m Dr. David DeFries, a third-generation chiropractor practicing since 2003.
-              I grew up seeing the value of a doctor who knows their patients, listens carefully,
-              and takes time to explain what is happening.
-            </p>
-            <p>
-              That&apos;s the kind of care I aim to provide: thoughtful, personal, and focused on helping
-              you understand and manage your health—not simply returning for the next adjustment.
-            </p>
-            <Link href="/about" className={styles.textLink}>
-              Meet Dr. DeFries <Arrow />
-            </Link>
-            <div className={styles.credentials}>
-              <div><strong>2003</strong><span>In practice since</span></div>
-              <div><strong>3rd</strong><span>Generation chiropractor</span></div>
+            <div className={styles.groupCopy}>
+              <p>Get family or friends together for a Group Visit. Share the travel cost and arrange routine chiropractic care at one location.</p>
+              <p className={styles.groupNote}>For wellness and routine care. New injuries or worsening symptoms need an individual visit.</p>
+              <Link className={styles.primary} href="/group-visits">Explore Group Visits &amp; Pricing</Link>
             </div>
           </div>
         </section>
 
-        <section className={styles.darkSection} aria-labelledby="visit-heading">
-          <div className={styles.wrap}>
-            <div className={styles.sectionHeading}>
-              <div>
-                <p className={styles.eyebrow}>Your visit</p>
-                <h2 id="visit-heading">Thoughtful care.<br />Clear next steps.</h2>
-              </div>
-              <p>From the first conversation to practical guidance you can use afterward.</p>
+        <section className={`${styles.wrap} ${styles.details}`} aria-labelledby="concerns-heading">
+          <div>
+            <p className={styles.eyebrow}>Conditions &amp; care</p>
+            <h2 id="concerns-heading">What’s getting<br />in your way?</h2>
+            <nav aria-label="Common concerns" className={styles.concerns}>
+              {concerns.map((concern) => <Link key={concern.href} href={concern.href}>{concern.name}</Link>)}
+            </nav>
+            <Link href="/conditions" className={styles.textLink}>All conditions &amp; concerns</Link>
+          </div>
+          <div className={styles.visit}>
+            <p className={styles.eyebrow}>Your first visit</p>
+            <h2>Know what<br />to expect.</h2>
+            <p>We discuss your concerns, examine the problem, and explain your options. When appropriate, treatment begins during that visit.</p>
+            <p>I bring the chiropractic table and equipment.</p>
+            <div className={styles.visitLinks}>
+              <Link href="/what-to-expect" className={styles.textLink}>About your first visit</Link>
+              <Link href="/pricing" className={styles.textLink}>Visit pricing &amp; payment</Link>
             </div>
-            <div className={styles.steps}>
-              {steps.map((step, i) => (
-                <div key={step.title}>
-                  <span className={styles.stepNumber}>0{i + 1}</span>
-                  <h3>{step.title}</h3>
-                  <p>{step.text}</p>
-                </div>
+          </div>
+        </section>
+
+        <section className={styles.trustSection} aria-labelledby="doctor-heading">
+          <div className={`${styles.wrap} ${styles.doctor}`}>
+            <div className={styles.doctorPhoto}>
+              <Image src={DOCTOR_PORTRAIT_IMAGE.src} alt={DOCTOR_PORTRAIT_IMAGE.alt} fill sizes="(min-width: 900px) 300px, calc(100vw - 40px)" className={styles.photo} />
+            </div>
+            <div className={styles.doctorCopy}>
+              <p className={styles.eyebrow}>Meet your chiropractor</p>
+              <h2 id="doctor-heading">Dr. David DeFries</h2>
+              <p>A third-generation chiropractor practicing since 2003. Your care starts with listening, examining the problem, and explaining your options.</p>
+              <Link href="/about" className={styles.textLink}>Meet Dr. DeFries</Link>
+            </div>
+          </div>
+          <div className={`${styles.wrap} ${styles.reviews}`}>
+            <div className={styles.reviewHeading}>
+              <h3>From our patients</h3>
+              <a href={GOOGLE_BUSINESS_PROFILE_URL} className={styles.textLink}>Read Google reviews</a>
+            </div>
+            <div className={styles.reviewGrid}>
+              {TESTIMONIALS.map((review) => (
+                <figure key={review.id} className={styles.review}>
+                  <blockquote>“{review.quote}”</blockquote>
+                  <figcaption>{review.name} <span>Google review excerpt</span></figcaption>
+                </figure>
               ))}
             </div>
-            <Link href="/what-to-expect" className={styles.darkLink}>
-              What to expect at your visit <Arrow />
-            </Link>
           </div>
         </section>
 
-        <div className={styles.wrap}><Testimonials /></div>
-
-        <section className={[styles.wrap, styles.section].join(" ")} id="service-area">
-          <div className={styles.availability}>
-            <div>
-              <p className={styles.eyebrow}>Personal care, at your location</p>
-              <h2>Check availability &amp; fees</h2>
-              <p>
-                Enter your ZIP to view regular online booking options or request a visit
-                by arrangement. Your price is shown during scheduling, before you confirm.
-                Available times depend on your location and visit type.
-              </p>
-              <div className={styles.actions}>
-                <Link href="/service-areas" className={styles.textLink}>Explore service areas</Link>
-              </div>
-            </div>
-            <div className={styles.zip}><ZipChecker /></div>
+        <section className={`${styles.wrap} ${styles.closing}`} aria-labelledby="closing-heading">
+          <div>
+            <h2 id="closing-heading">Let’s arrange your visit.</h2>
+            <p>Check your location, availability, and fees.</p>
           </div>
-          <nav className={styles.resourceLinks} aria-label="More patient information">
-            <Link href="/conditions">Conditions we help with <Arrow /></Link>
-            <Link href="/treatments">Explore treatments <Arrow /></Link>
-            <Link href="/pricing">Visit pricing <Arrow /></Link>
-            <Link href="/group-visits">Group visits <Arrow /></Link>
-            <Link href="/workplace-care">Workplace care <Arrow /></Link>
-          </nav>
+          <a className={styles.primary} href="#service-area">Check Availability &amp; Fees</a>
         </section>
       </div>
     </>
