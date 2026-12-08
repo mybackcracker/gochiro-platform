@@ -12,7 +12,7 @@ import styles from "./home.module.css";
 
 const title = "Mobile Chiropractor in Delaware County, PA & Surrounding Areas";
 const description =
-  "Dr. David DeFries brings chiropractic care to homes, workplaces and events in Delaware County, Chester County and Philadelphia by arrangement. Check availability and fees.";
+  "Chiropractic care focused on less pain, better movement and greater strength. Home, workplace and event visits in Delaware County, Chester County and Philadelphia by arrangement.";
 
 export const metadata: Metadata = {
   alternates: { canonical: "/" },
@@ -39,11 +39,16 @@ export default function HomePage() {
           <div className={`${styles.wrap} ${styles.heroGrid}`}>
             <div className={styles.heroCopy}>
               <p className={styles.eyebrow}>Go Chiro Mobile · Dr. David DeFries</p>
-              <h1 id="home-heading">Chiropractic care.<br /><span>Where you are.</span></h1>
-              <p className={styles.lead}>At home. At work. At your next event.</p>
+              <h1 id="home-heading">Chiropractic care.<br /><span>Focused on results.</span></h1>
+              <p className={styles.lead}>Less pain. Better movement. Greater strength.</p>
               <p className={styles.area}>
-                Mobile chiropractor serving Delaware County and surrounding areas,
-                including Chester County. Philadelphia visits by arrangement.
+                We look at what may be causing your discomfort and where movement or strength
+                is limited. Your care combines treatment with guidance to help you move better
+                and build strength.
+              </p>
+              <p className={styles.contact}>
+                Care at homes, workplaces, and events throughout Delaware County and surrounding
+                areas, including Chester County. Philadelphia visits by arrangement.
               </p>
               <div className={styles.booking} id="service-area" role="region" aria-labelledby="booking-heading">
                 <h2 id="booking-heading">Check availability &amp; fees</h2>
@@ -91,7 +96,7 @@ export default function HomePage() {
           <div className={styles.visit}>
             <p className={styles.eyebrow}>Your first visit</p>
             <h2>Know what<br />to expect.</h2>
-            <p>We discuss your concerns, examine the problem, and explain your options. When appropriate, treatment begins during that visit.</p>
+            <p>We discuss your concerns, assess your movement and strength, and explain what may be contributing to the problem. Together, we set goals for pain, mobility, and everyday function.</p>
             <p>I bring the chiropractic table and equipment.</p>
             <div className={styles.visitLinks}>
               <Link href="/what-to-expect" className={styles.textLink}>About your first visit</Link>
