@@ -16,7 +16,7 @@ export const TESTIMONIALS = [
   {
     id: "theresa-dorsch",
     name: "Theresa D.",
-    theme: "Being heard",
-    quote: "He listens to his patients",
+    theme: "Comfort and mobility",
+    quote: "My headaches have greatly reduced and my mobility in my arm has improved.",
   },
 ] as const;

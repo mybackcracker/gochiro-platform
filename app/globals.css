@@ -1,22 +1,16 @@
 @import "tailwindcss";
 
-/*
- * GoChiroMobile design tokens — carried over from the approved Brookhaven
- * visual reference. `ink` and `line` are this codebase's names for that
- * reference's `--text` and `--border` (Tailwind already reserves `text-*`
- * and treats `border` as a utility prefix, so those two names were renamed
- * to avoid awkward/colliding utility classes; the values are unchanged).
- */
+/* Shared blue palette. Legacy token names remain to preserve existing utilities. */
 @theme {
   --color-navy: #142a3c;
   --color-navy-dark: #102333;
-  --color-cream: #f5f1e9;
-  --color-apricot: #f3915c;
-  --color-apricot-light: #ffac7b;
-  --color-accent: #bc491d;
+  --color-cream: #eaf3fa;
+  --color-apricot: #b8ddf2;
+  --color-apricot-light: #d5eafa;
+  --color-accent: #175f95;
   --color-ink: #142a3c;
   --color-muted: #5d6970;
-  --color-line: #ded6c9;
+  --color-line: #d6e1e9;
 
   --font-heading: var(--font-montserrat), ui-sans-serif, system-ui, sans-serif;
   --font-body: var(--font-open-sans), ui-sans-serif, system-ui, sans-serif;
