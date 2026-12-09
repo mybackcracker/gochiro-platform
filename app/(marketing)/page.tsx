@@ -52,7 +52,7 @@ export default function HomePage() {
               </p>
               <div className={styles.booking} id="service-area" role="region" aria-labelledby="booking-heading">
                 <h2 id="booking-heading">Check availability &amp; fees</h2>
-                <div className={styles.zip}><ZipChecker /></div>
+                <div className={styles.zip}><ZipChecker showGroupLinks={false} /></div>
               </div>
               <p className={styles.contact}>Questions? <a href="sms:+16104940412">Text</a> or <a href="tel:+16104940412">call 610-494-0412</a>.</p>
             </div>
@@ -95,7 +95,7 @@ export default function HomePage() {
           </div>
           <div className={styles.visit}>
             <p className={styles.eyebrow}>Your first visit</p>
-            <h2>Know what<br />to expect.</h2>
+            <h2>Know what to expect.</h2>
             <p>We discuss your concerns, assess your movement and strength, and explain what may be contributing to the problem. Together, we set goals for pain, mobility, and everyday function.</p>
             <p>I bring the chiropractic table and equipment.</p>
             <div className={styles.visitLinks}>
@@ -126,7 +126,7 @@ export default function HomePage() {
               {TESTIMONIALS.map((review) => (
                 <figure key={review.id} className={styles.review}>
                   <blockquote>“{review.quote}”</blockquote>
-                  <figcaption>{review.name} <span>Google review excerpt</span></figcaption>
+                  <figcaption>{review.name}</figcaption>
                 </figure>
               ))}
             </div>

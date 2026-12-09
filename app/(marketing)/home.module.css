@@ -1,5 +1,5 @@
 .home {
-  --accent: #bc491d;
+  --accent: #175f95;
   --ink: #142a3c;
   --muted: #52616b;
   --line: #dce2e5;
@@ -35,13 +35,13 @@
 .photo { object-fit: cover; object-position: center; }
 .photoCaption { position: absolute; bottom: 0; inset-inline: 0; padding: 55px 28px 25px; background: linear-gradient(transparent, rgba(16,35,51,.9)); color: white; font-weight: 700; font-size: 1rem; }
 .photoCaption span { display: block; margin-top: 4px; font-size: .875rem; font-weight: 400; }
-.groupSection { background: #fcebe1; padding-block: 48px; }
+.groupSection { background: #eaf3fa; padding-block: 48px; }
 .groupGrid { display: grid; grid-template-columns: .85fr 1.15fr; align-items: center; gap: 60px; }
 .groupGrid .eyebrow { margin-bottom: 12px; }
 .groupCopy > p:first-child { font-size: 1.125rem; margin: 0 0 10px; max-width: 590px; }
 .groupNote { color: var(--muted); font-size: .875rem; margin: 0 0 22px; max-width: 550px; }
-.primary { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 14px 22px; border-radius: 8px; background: #f3915c; color: var(--ink); font-size: 1rem; line-height: 1.4; font-weight: 700; text-decoration: none; }
-.primary:hover { background: #ffac7b; }
+.primary { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 14px 22px; border-radius: 8px; background: #b8ddf2; color: var(--ink); font-size: 1rem; line-height: 1.4; font-weight: 700; text-decoration: none; }
+.primary:hover { background: #d5eafa; }
 .details { display: grid; grid-template-columns: 1fr 1fr; gap: 90px; padding-block: 72px; }
 .concerns { display: flex; flex-direction: column; margin-block: 26px 20px; }
 .concerns a { padding: 13px 0; border-bottom: 1px solid var(--line); font-size: 1.0625rem; font-weight: 600; }
@@ -63,7 +63,6 @@
 .review { display: flex; flex-direction: column; margin: 0; padding-top: 22px; border-top: 1px solid #cbd7dd; }
 .review blockquote { flex: 1; margin: 0; font-size: 1.125rem; line-height: 1.65; }
 .review figcaption { font-size: .875rem; font-weight: 700; margin-top: 14px; }
-.review figcaption span { font-weight: 400; color: var(--muted); margin-left: 8px; }
 .closing { display: flex; justify-content: space-between; align-items: center; gap: 24px; padding-block: 56px; }
 .closing h2 { font-size: clamp(1.75rem, 3vw, 2.5rem); }
 .closing p { color: var(--muted); margin: 10px 0 0; }
@@ -105,7 +104,6 @@
   .primary { width: 100%; }
   .details { gap: 36px; padding-block: 44px; }
   .visit { padding: 32px 0 0; border-left: 0; border-top: 1px solid var(--line); }
-  .visit h2 br { display: none; }
   .trustSection { padding-block: 36px; }
   .doctor { gap: 24px; }
   .doctorPhoto { height: 260px; min-height: 0; }

@@ -43,7 +43,7 @@ export default function GroupVisitsPage() {
           </figure>
         </section>
 
-        <section aria-labelledby="how-heading" className="bg-[#fcebe1] py-10 sm:py-12">
+        <section aria-labelledby="how-heading" className="bg-cream py-10 sm:py-12">
           <div className="mx-auto grid max-w-[1200px] gap-7 px-5 sm:px-6 lg:grid-cols-[.85fr_1.15fr] lg:gap-16">
             <h2 id="how-heading" className="font-heading text-3xl font-bold leading-tight sm:text-4xl">One location.<br />One group booking.</h2>
             <ul className="space-y-4 text-base leading-relaxed">
