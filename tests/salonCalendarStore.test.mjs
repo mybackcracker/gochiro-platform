@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { randomBytes } from "node:crypto";
+import { createCipheriv, randomBytes, randomUUID } from "node:crypto";
 import test from "node:test";
 import { SalonCalendarStore } from "../lib/salonCalendarStore.mjs";
 import { addRegistration, emptyRoster, SALON } from "../lib/salonRules.mjs";
@@ -23,7 +23,7 @@ test("missing Calendar reservation fails without inserting a second event", asyn
   await assert.rejects(store.transaction(state => addRegistration(state, patient(1), now)), { status: 404 });
 });
 
-test("conditional retries prevent concurrent requests from exceeding capacity", async () => {
+test("conditional retries keep concurrent registrations from overwriting each other", async () => {
   let description = null;
   let revision = 1;
   const transport = {
@@ -40,8 +40,8 @@ test("conditional retries prevent concurrent requests from exceeding capacity", 
   const results = await Promise.allSettled([5, 6, 7].map(i =>
     store.transaction(state => addRegistration(state, patient(i), now))
   ));
-  assert.equal(results.filter(result => result.status === "fulfilled").length, 1);
-  assert.equal((await store.read()).state.rows.length, 6);
+  assert.equal(results.filter(result => result.status === "fulfilled").length, 3);
+  assert.equal((await store.read()).state.rows.length, 8);
 });
 
 test("encrypted roster is bound to its reservation and does not expose participant details", () => {
@@ -56,4 +56,33 @@ test("encrypted roster is bound to its reservation and does not expose participa
   assert.throws(() => decodeRoster(privateProperties, key, "unrelated-event"));
   assert.throws(() => decodeRoster(privateProperties, randomBytes(32), reservationId));
   assert.equal(decodeRoster({ anotherProperty: "untouched" }, key, reservationId), null);
+});
+
+test("the compressed roster holds 100 registrations with delivery records", () => {
+  const roster = emptyRoster();
+  for (let i = 0; i < 100; i++) {
+    const row = addRegistration(roster, { ...patient(i), requestId: randomUUID() }, now);
+    row.intakeReference = randomUUID();
+    row.mail = ["patient", "practice"].map(recipient => ({
+      id: randomUUID(), recipient, stage: "confirmed", status: "sent", claimedAt: now + i,
+    }));
+  }
+  const key = randomBytes(32);
+  const reservationId = "synthetic-event";
+  const properties = Object.fromEntries(
+    Object.entries(encodeRoster(JSON.stringify(roster), key, reservationId)).filter(([, value]) => value)
+  );
+  assert.deepEqual(JSON.parse(decodeRoster(properties, key, reservationId)), roster);
+});
+
+test("the decoder reads earlier encrypted JSON rosters", () => {
+  const key = randomBytes(32);
+  const iv = randomBytes(12);
+  const reservationId = "synthetic-event";
+  const roster = JSON.stringify(emptyRoster());
+  const cipher = createCipheriv("aes-256-gcm", key, iv);
+  cipher.setAAD(Buffer.from(reservationId));
+  const ciphertext = Buffer.concat([cipher.update(roster, "utf8"), cipher.final()]);
+  const oldEnvelope = Buffer.concat([iv, cipher.getAuthTag(), ciphertext]).toString("base64url");
+  assert.equal(decodeRoster({ gcmSal100: oldEnvelope }, key, reservationId), roster);
 });

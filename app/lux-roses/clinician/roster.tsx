@@ -71,18 +71,13 @@ export function ClinicianRoster() {
               {rows.map(row => (
                 <section key={row.requestId} className={styles.guidance}>
                   <h2>{row.name}</h2>
-                  <p>{row.kind === "first" ? "First-time visit" : "Returning patient"} · {row.status} · ${row.fee}{row.minutes ? " · " + row.minutes + " minutes" : ""}</p>
+                  <p>{row.kind === "first" ? "First-time visit" : "Returning patient"} · {row.status} · ${row.fee}</p>
                   <p>{row.email}<br />{row.phone}</p>
                   {row.status === "pending" && (
-                    <form className={styles.form} onSubmit={event => {
-                      event.preventDefault();
-                      const form = new FormData(event.currentTarget);
-                      decide({ requestId: row.requestId, action: "approve", minutes: Number(form.get("minutes")) });
-                    }}>
-                      <label>Planned minutes <input type="number" name="minutes" min="1" max="60" step="1" required /></label>
-                      <button className={styles.primary} disabled={busy}>Approve request</button>
+                    <div>
+                      <button className={styles.primary} type="button" disabled={busy} onClick={() => decide({ requestId: row.requestId, action: "approve" })}>Approve request</button>
                       <button className={styles.secondary} type="button" disabled={busy} onClick={() => decide({ requestId: row.requestId, action: "decline" })}>Decline request</button>
-                    </form>
+                    </div>
                   )}
                   {row.status === "confirmed" && (
                     <button className={styles.secondary} type="button" disabled={busy} onClick={() => {

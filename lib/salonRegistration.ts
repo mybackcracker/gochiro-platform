@@ -2,7 +2,7 @@ import "next/dist/compiled/server-only";
 import { createHmac, randomUUID } from "node:crypto";
 import { getSalonStore, salonEnabled } from "./salonGoogleTransport";
 import {
-  addRegistration, approveRegistration, emptyRoster, freezeRate, SALON, salonPricing,
+  addRegistration, approveRegistration, emptyRoster, freezeRate, salonPricing,
   SalonRuleError, withdrawRegistration, type SalonRegistration, type SalonRoster,
 } from "./salonRules.mjs";
 
@@ -65,10 +65,10 @@ export async function registerForSalon(
 }
 
 function recordSubmission(state: SalonRoster, fingerprint: string, now: number) {
-  const dayAgo = now - 24 * 60 * 60 * 1000;
-  const submissions = (state.submissions ?? []).filter(item => item.time > dayAgo);
-  if (submissions.filter(item => item.fingerprint === fingerprint).length >= SALON.capacity) {
-    throw new SalonRuleError("Please contact us to register additional participants.");
+  const minuteAgo = now - 60_000;
+  const submissions = (state.submissions ?? []).filter(item => item.time > minuteAgo);
+  if (submissions.filter(item => item.fingerprint === fingerprint).length >= 20) {
+    throw new SalonRuleError("Please wait a minute and try again.");
   }
   state.submissions = [...submissions, { fingerprint, time: now }];
 }
@@ -82,7 +82,6 @@ export async function listSalonRegistrations() {
 export async function decideSalonRegistration(
   requestId: string,
   action: "approve" | "decline" | "cancel",
-  minutes?: number,
 ) {
   const store = getSalonStore();
   const jobId = randomUUID();
@@ -98,7 +97,7 @@ export async function decideSalonRegistration(
       throw new SalonRuleError("A patient email is sending. Please try again shortly.");
     }
     const oldStatus = old.status;
-    const row = action === "approve" ? approveRegistration(state, requestId, now, minutes) :
+    const row = action === "approve" ? approveRegistration(state, requestId, now) :
       withdrawRegistration(state, requestId, now, action === "cancel" ? "cancelled" : "declined");
     if (row.status !== oldStatus) enqueueStatusEmail(row, jobId);
     return row.status;

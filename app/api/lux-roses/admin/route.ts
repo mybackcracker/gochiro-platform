@@ -28,8 +28,7 @@ export async function POST(request: Request) {
   const { requestId, action, jobId } = input;
   try {
     if (action === "approve" || action === "decline" || action === "cancel") {
-      const minutes = typeof input.minutes === "number" ? input.minutes : undefined;
-      await decideSalonRegistration(requestId, action, minutes);
+      await decideSalonRegistration(requestId, action);
     } else if ((action === "mark-sent" || action === "retry-unsent") && typeof jobId === "string") {
       await reconcileSalonEmail(requestId, jobId, action);
     } else if (action !== "deliver-queued") {

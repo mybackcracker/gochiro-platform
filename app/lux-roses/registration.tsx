@@ -101,7 +101,7 @@ export function Registration({ pricing }: { pricing: Pricing }) {
               {visit === "returning" && !pricing.late && (
                 <p className={styles.notice}>The fee drops to $40 if five or more participants register by December 21 at 6:30 p.m. Eastern. First-time participants count.</p>
               )}
-              {pricing.late && <p>Late requests require clinician approval and available time.</p>}
+              {pricing.late && <p>Late requests require clinician approval.</p>}
               {price !== null && <p>Pay at the visit by cash or Venmo.</p>}
               {!formOpen ? (
                 <>
