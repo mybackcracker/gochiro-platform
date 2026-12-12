@@ -18,7 +18,10 @@ const patient = (n, kind = "returning") => ({
 test("cutoff is Eastern, inclusive for advance rates, and late first visits cost $70", () => {
   assert.equal(new Date(cutoff).toISOString(), "2026-12-21T23:30:00.000Z");
   const state = emptyRoster();
-  assert.equal(addRegistration(state, patient(1, "first"), cutoff).fee, 60);
+  const advanceFirst = addRegistration(state, patient(1, "first"), cutoff);
+  assert.equal(advanceFirst.fee, 60);
+  assert.equal(advanceFirst.status, "confirmed");
+  assert.equal(advanceFirst.minutes, 20);
   const lateFirst = addRegistration(state, patient(2, "first"), cutoff + 1);
   assert.equal(lateFirst.fee, 70);
   assert.equal(lateFirst.status, "pending");
@@ -32,9 +35,7 @@ test("a confirmed first-time participant counts, and withdrawal after cutoff pre
   const state = emptyRoster();
   for (let n = 1; n <= 4; ++n) addRegistration(state, patient(n), cutoff - 3);
   const first = addRegistration(state, patient(5, "first"), cutoff - 2);
-  assert.equal(first.status, "pending");
-  assert.throws(() => approveRegistration(state, first.requestId, cutoff - 1), /duration/);
-  approveRegistration(state, first.requestId, cutoff, 20);
+  assert.equal(first.status, "confirmed");
   const price = salonPricing(state, cutoff + 1);
   assert.equal(price.returning, 50);
   assert.equal(state.rows[0].fee, 40);
@@ -48,25 +49,27 @@ test("a withdrawal at the cutoff and a later approval are excluded from the snap
   const state = emptyRoster();
   for (let n = 1; n <= 5; ++n) addRegistration(state, patient(n), cutoff - 3);
   withdrawRegistration(state, patient(5).requestId, cutoff, "cancelled");
-  const first = addRegistration(state, patient(6, "first"), cutoff);
-  approveRegistration(state, first.requestId, cutoff + 1, 20);
+  const first = addRegistration(state, patient(6, "first"), cutoff + 1);
+  approveRegistration(state, first.requestId, cutoff + 2, 20);
   assert.equal(state.lockedRate, 50);
   assert.equal(salonPricing(state, cutoff + 2).returning, 60);
 });
 
 test("separate headcount and actual time limits govern approval", () => {
   const state = emptyRoster();
-  const first = addRegistration(state, patient(1, "first"), cutoff - 2);
-  approveRegistration(state, first.requestId, cutoff - 1, 45);
-  assert.equal(addRegistration(state, patient(2), cutoff).status, "confirmed");
-  const third = addRegistration(state, patient(3), cutoff);
-  assert.equal(third.status, "pending");
-  assert.throws(() => approveRegistration(state, third.requestId, cutoff, 10), /insufficient/);
+  addRegistration(state, patient(1, "first"), cutoff);
+  addRegistration(state, patient(2, "first"), cutoff);
+  addRegistration(state, patient(3), cutoff);
+  assert.throws(() => addRegistration(state, patient(4, "first"), cutoff), /enough time/);
+  const late = addRegistration(state, patient(4, "first"), cutoff + 1);
+  assert.equal(late.status, "pending");
+  assert.throws(() => approveRegistration(state, late.requestId, cutoff + 2), /duration/);
+  assert.throws(() => approveRegistration(state, late.requestId, cutoff + 2, 20), /insufficient/);
+  assert.equal(approveRegistration(state, late.requestId, cutoff + 3, 10).status, "confirmed");
 
   const full = emptyRoster();
-  const waiting = addRegistration(full, patient(0, "first"), cutoff);
   for (let n = 1; n <= 6; ++n) addRegistration(full, patient(n), cutoff);
-  assert.throws(() => approveRegistration(full, waiting.requestId, cutoff, 1), /insufficient/);
+  assert.throws(() => addRegistration(full, patient(0, "first"), cutoff + 1), /full/);
 });
 
 test("retry is idempotent and does not disclose other registrations", () => {
@@ -80,11 +83,11 @@ test("retry is idempotent and does not disclose other registrations", () => {
 
 test("messages distinguish approval from receipt and omit the internal end time and cancellation fees", () => {
   const state = emptyRoster();
-  const row = addRegistration(state, patient(1, "first"), cutoff);
+  const row = addRegistration(state, patient(1, "first"), cutoff + 1);
   const pending = confirmation(row);
   assert.match(pending.text, /pending clinician approval/);
   assert.doesNotMatch(pending.text, /confirmed|7:30|cancellation fee/);
-  approveRegistration(state, row.requestId, cutoff, 25);
+  approveRegistration(state, row.requestId, cutoff + 2, 25);
   const approved = confirmation(row, "https://example.invalid/intake?t=test");
   assert.match(approved.text, /Your place is confirmed/);
   assert.match(approved.text, /Complete your intake/);
