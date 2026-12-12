@@ -66,6 +66,7 @@ function buildRawMessage(opts: {
   fromName: string;
   fromAddress: string;
   subject: string;
+  messageId?: string;
   text: string;
   html: string;
 }): string {
@@ -76,6 +77,7 @@ function buildRawMessage(opts: {
     `From: ${encodeHeaderValue(opts.fromName)} <${opts.fromAddress}>`,
     `To: ${toHeader}`,
     `Subject: ${encodeHeaderValue(opts.subject)}`,
+    ...(opts.messageId ? [`Message-ID: <${opts.messageId}>`] : []),
     "MIME-Version: 1.0",
     `Content-Type: multipart/alternative; boundary="${boundary}"`,
   ].join("\r\n");
@@ -124,11 +126,15 @@ export async function sendEmail(opts: {
   // PUBLIC_CONTACT_EMAIL) for patient-facing sends.
   fromAddress?: string;
   subject: string;
+  messageId?: string;
   text: string;
   html: string;
 }): Promise<void> {
   const gmail = gmailClient();
   const content = withBookingPolicyReminder(opts.subject, opts.text, opts.html);
+  if (opts.messageId && !/^[a-zA-Z0-9.-]+@[a-zA-Z0-9.-]+$/.test(opts.messageId)) {
+    throw new Error("Invalid email message identifier.");
+  }
   const raw = buildRawMessage({
     ...opts,
     text: content.text,

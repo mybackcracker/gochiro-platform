@@ -1,46 +1,83 @@
 import "next/dist/compiled/server-only";
-import { createHash } from "node:crypto";
 import { google } from "googleapis";
 import { loadServiceAccountKey } from "./googleAuth";
 import { SalonCalendarStore } from "./salonCalendarStore.mjs";
+import { decodeRoster, encodeRoster } from "./salonRosterEnvelope.mjs";
 import { emptyRoster, SALON } from "./salonRules.mjs";
 
-// No credential values or personal data are returned to public callers.
-// This factory is never called unless both launch gates are explicitly enabled.
+export function salonEnabled() {
+  return process.env.GOCHIRO_SALON_ENABLED === "true" &&
+    process.env.GOCHIRO_SALON_PRIVACY_REVIEWED === "true" &&
+    /^[a-zA-Z0-9_-]{43}$/.test(process.env.GOCHIRO_SALON_ADMIN_TOKEN ?? "");
+}
+
 export function getSalonStore() {
- if(process.env.GOCHIRO_SALON_ENABLED!=="true" || process.env.GOCHIRO_SALON_PRIVACY_REVIEWED!=="true")
-  throw new Error("Salon registration is not enabled.");
- const calendarId=process.env.GOCHIRO_SALON_CALENDAR_ID;
- if(!calendarId)throw new Error("Private salon calendar is not configured.");
- const key=loadServiceAccountKey();
- const auth=new google.auth.JWT({email:key.client_email,key:key.private_key,subject:process.env.GOCHIRO_CALENDAR_OWNER||"contact@mybackcracker.com",scopes:["https://www.googleapis.com/auth/calendar"]});
- const calendar=google.calendar({version:"v3",auth});
- const id=createHash("sha256").update("gochiro-salon:"+SALON.id).digest("hex");
- function normalize(error:unknown):never {
-  const e=error as {response?:{status?:number};code?:number};
-  const result=new Error("Calendar operation failed.") as Error & {status?:number};
-  result.status=e.response?.status??e.code;throw result;
- }
- const transport={
-  async read(eventId:string){
-   try {const response=await calendar.events.get({calendarId,eventId});
-    if(response.data.visibility!=="private" || response.data.attendees?.length)throw new Error("Roster privacy settings invalid.");
-    return {etag:response.data.etag,description:response.data.description};
-   }catch(e){return normalize(e);}
-  },
-  async createPrivate(eventId:string,description:string){
-   try {await calendar.events.insert({calendarId,sendUpdates:"none",requestBody:{
-    id:eventId,summary:"Lux and Roses Group Visit",description,visibility:"private",transparency:"opaque",
-    start:{dateTime:SALON.start,timeZone:"America/New_York"},
-    end:{dateTime:SALON.end,timeZone:"America/New_York"},
-    attendees:[],guestsCanInviteOthers:false,guestsCanModify:false,guestsCanSeeOtherGuests:false
-   }});}catch(e){normalize(e);}
-  },
-  async compareAndSwap(eventId:string,etag:string,description:string){
-   try {await calendar.events.patch({calendarId,eventId,sendUpdates:"none",requestBody:{description}},
-    {headers:{"If-Match":etag}});
-   }catch(e){normalize(e);}
+  if (!salonEnabled()) throw new Error("Salon registration is disabled.");
+  const owner = process.env.GOCHIRO_CALENDAR_OWNER || "contact@mybackcracker.com";
+  const calendarId = process.env.GOCHIRO_SALON_CALENDAR_ID || owner;
+  const eventId = process.env.GOCHIRO_SALON_EVENT_ID;
+  const secret = process.env.GOCHIRO_SALON_ROSTER_KEY ?? "";
+  const rosterKey = Buffer.from(secret, "base64url");
+  if (!eventId || rosterKey.length !== 32 || rosterKey.toString("base64url") !== secret) {
+    throw new Error("Salon reservation storage is not configured.");
   }
- };
- return new SalonCalendarStore(transport,id,emptyRoster);
+
+  const key = loadServiceAccountKey();
+  const auth = new google.auth.JWT({
+    email: key.client_email,
+    key: key.private_key,
+    subject: owner,
+    scopes: ["https://www.googleapis.com/auth/calendar"],
+  });
+  const calendar = google.calendar({ version: "v3", auth });
+
+  function normalize(error: unknown): never {
+    const e = error as { response?: { status?: number }; code?: number };
+    const result = new Error("Salon Calendar request failed.") as Error & { status?: number };
+    result.status = e.response?.status ?? e.code;
+    throw result;
+  }
+
+  const transport = {
+    async read(id: string) {
+      try {
+        const { data } = await calendar.events.get({
+          calendarId, eventId: id,
+          fields: "etag,summary,status,visibility,attendees,organizer,start,end,extendedProperties",
+        });
+        if (data.summary !== "Lux and Roses Group Visit" || data.status !== "confirmed" ||
+            data.visibility !== "private" || data.attendees?.length ||
+            data.organizer?.email !== owner ||
+            Date.parse(data.start?.dateTime ?? "") !== Date.parse(SALON.start) ||
+            Date.parse(data.end?.dateTime ?? "") !== Date.parse(SALON.end)) {
+          throw new Error("The existing reservation does not match this private salon event.");
+        }
+        return {
+          etag: data.etag,
+          description: decodeRoster(data.extendedProperties?.private, rosterKey, id),
+        };
+      } catch (error) {
+        return normalize(error);
+      }
+    },
+    async compareAndSwap(id: string, etag: string, description: string) {
+      try {
+        const properties = encodeRoster(description, rosterKey, id);
+        await calendar.events.patch({
+          calendarId,
+          eventId: id,
+          sendUpdates: "none",
+          requestBody: {
+            extendedProperties: {
+              // Google Calendar's generated types omit the documented null deletion value.
+              private: properties as Record<string, string>,
+            },
+          },
+        }, { headers: { "If-Match": etag }, retry: false });
+      } catch (error) {
+        normalize(error);
+      }
+    },
+  };
+  return new SalonCalendarStore(transport, eventId, emptyRoster);
 }

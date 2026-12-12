@@ -15,6 +15,7 @@ export interface IntakeIssuanceDependencies {
   generateToken?: () => string;
   baseUrl?: string;
   enabled?: string;
+  reuseMatchingAuthorization?: boolean;
 }
 
 export function intakeExpiration(bookingTime: Date, appointmentStart: Date): Date {
@@ -42,7 +43,8 @@ export async function issueIntakeLink(
   const now = (dependencies.now ?? (() => new Date()))();
   const rawToken = (dependencies.generateToken ?? generateIntakeToken)();
   const tokenHash = hashIntakeToken(rawToken);
-  const created = await (dependencies.ledger ?? getIntakeLedger()).createIfNoActiveAuthorization({
+  const ledger = dependencies.ledger ?? getIntakeLedger();
+  const record = {
     tokenHash,
     appointmentReference,
     expiresAtUtc: intakeExpiration(now, appointmentStart).toISOString(),
@@ -50,8 +52,10 @@ export async function issueIntakeLink(
     createdAtUtc: now.toISOString(),
     consumedAtUtc: "",
     revokedAtUtc: "",
-  });
-  if (!created) return null;
+  } as const;
+  const created = await ledger.createIfNoActiveAuthorization(record);
+  if (!created && !(dependencies.reuseMatchingAuthorization &&
+      await ledger.canReuseAuthorization?.(record, now))) return null;
 
   url.searchParams.set("t", rawToken);
   return url.toString();
