@@ -5,6 +5,12 @@ import { SalonCalendarStore } from "./salonCalendarStore.mjs";
 import { decodeRoster, encodeRoster } from "./salonRosterEnvelope.mjs";
 import { emptyRoster, SALON } from "./salonRules.mjs";
 
+type ReservationSnapshot = {
+  etag?: string | null;
+  description: string | null;
+  event: calendar_v3.Schema$Event;
+};
+
 export function salonEnabled() {
   return process.env.GOCHIRO_SALON_ENABLED === "true" &&
     process.env.GOCHIRO_SALON_PRIVACY_REVIEWED === "true" &&
@@ -39,7 +45,7 @@ export function getSalonStore() {
   }
 
   const transport = {
-    async read(id: string) {
+    async read(id: string): Promise<ReservationSnapshot> {
       try {
         const { data } = await calendar.events.get({ calendarId, eventId: id });
         if (data.summary !== "Lux and Roses Group Visit" || data.status !== "confirmed" ||
@@ -62,7 +68,7 @@ export function getSalonStore() {
       id: string,
       etag: string,
       description: string,
-      snapshot: { event: calendar_v3.Schema$Event },
+      snapshot: ReservationSnapshot,
     ) {
       try {
         const event = snapshot.event;
@@ -88,5 +94,5 @@ export function getSalonStore() {
       }
     },
   };
-  return new SalonCalendarStore(transport, eventId, emptyRoster);
+  return new SalonCalendarStore<ReservationSnapshot>(transport, eventId, emptyRoster);
 }
