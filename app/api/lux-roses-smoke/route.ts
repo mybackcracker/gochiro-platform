@@ -1,6 +1,6 @@
 import { timingSafeEqual } from "node:crypto";
 import { POST as register } from "@/app/api/lux-roses/route";
-import { listSalonRegistrations } from "@/lib/salonRegistration";
+import { listSalonRegistrations, registerForSalon } from "@/lib/salonRegistration";
 import { salonResponse } from "@/lib/salonRequest";
 
 export const runtime = "nodejs";
@@ -50,5 +50,15 @@ export async function GET(request: Request) {
       quotedFee: step === "first" ? 60 : 50,
     }),
   });
+  if (url.searchParams.get("diagnose") === "1") {
+    try {
+      const input = await testRegistration.json();
+      const result = await registerForSalon(input, "192.0.2.1", input.quotedFee);
+      return salonResponse({ status: result.status, fee: result.fee });
+    } catch (error) {
+      const e = error as { message?: string; status?: number; reason?: string };
+      return salonResponse({ message: e.message, status: e.status, reason: e.reason }, 503);
+    }
+  }
   return register(testRegistration);
 }

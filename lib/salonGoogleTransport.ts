@@ -32,9 +32,11 @@ export function getSalonStore() {
   const calendar = google.calendar({ version: "v3", auth });
 
   function normalize(error: unknown): never {
-    const e = error as { response?: { status?: number }; code?: number };
-    const result = new Error("Salon Calendar request failed.") as Error & { status?: number };
+    const e = error as { response?: { status?: number; data?: { error?: { errors?: Array<{ reason?: string }> } } }; code?: number };
+    const result = new Error("Salon Calendar request failed.") as Error & { status?: number; reason?: string };
     result.status = e.response?.status ?? e.code;
+    const reason = e.response?.data?.error?.errors?.[0]?.reason;
+    if (reason && /^[a-zA-Z0-9_]+$/.test(reason)) result.reason = reason;
     throw result;
   }
 
