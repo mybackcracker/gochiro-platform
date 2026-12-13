@@ -1,5 +1,5 @@
 import "next/dist/compiled/server-only";
-import { google } from "googleapis";
+import { google, type calendar_v3 } from "googleapis";
 import { loadServiceAccountKey } from "./googleAuth";
 import { SalonCalendarStore } from "./salonCalendarStore.mjs";
 import { decodeRoster, encodeRoster } from "./salonRosterEnvelope.mjs";
@@ -32,24 +32,16 @@ export function getSalonStore() {
   const calendar = google.calendar({ version: "v3", auth });
 
   function normalize(error: unknown): never {
-    const e = error as { response?: { status?: number; data?: { error?: { errors?: Array<{ reason?: string; location?: string; message?: string }> } } }; code?: number };
-    const result = new Error("Salon Calendar request failed.") as Error & { status?: number; reason?: string; detail?: string };
+    const e = error as { response?: { status?: number }; code?: number };
+    const result = new Error("Salon Calendar request failed.") as Error & { status?: number };
     result.status = e.response?.status ?? e.code;
-    const reason = e.response?.data?.error?.errors?.[0]?.reason;
-    if (reason && /^[a-zA-Z0-9_]+$/.test(reason)) result.reason = reason;
-    const item = e.response?.data?.error?.errors?.[0];
-    const detail = [item?.location, item?.message].filter(Boolean).join(" ");
-    if (/^[a-zA-Z0-9 ._-]{1,100}$/.test(detail)) result.detail = detail;
     throw result;
   }
 
   const transport = {
     async read(id: string) {
       try {
-        const { data } = await calendar.events.get({
-          calendarId, eventId: id,
-          fields: "etag,summary,status,visibility,attendees,organizer,start,end,extendedProperties",
-        });
+        const { data } = await calendar.events.get({ calendarId, eventId: id });
         if (data.summary !== "Lux and Roses Group Visit" || data.status !== "confirmed" ||
             data.visibility !== "private" || data.attendees?.length ||
             data.organizer?.email !== owner ||
@@ -60,25 +52,34 @@ export function getSalonStore() {
         return {
           etag: data.etag,
           description: decodeRoster(data.extendedProperties?.private, rosterKey, id),
+          event: data,
         };
       } catch (error) {
         return normalize(error);
       }
     },
-    async compareAndSwap(id: string, etag: string, description: string) {
+    async compareAndSwap(
+      id: string,
+      etag: string,
+      description: string,
+      snapshot: { event: calendar_v3.Schema$Event },
+    ) {
       try {
-        const properties = encodeRoster(description, rosterKey, id);
-        await calendar.events.patch({
+        const event = snapshot.event;
+        const privateProperties = { ...event.extendedProperties?.private };
+        for (const [name, value] of Object.entries(encodeRoster(description, rosterKey, id))) {
+          if (value === null) delete privateProperties[name];
+          else privateProperties[name] = value;
+        }
+        await calendar.events.update({
           calendarId,
           eventId: id,
           sendUpdates: "none",
           requestBody: {
-            summary: "Lux and Roses Group Visit",
-            start: { dateTime: SALON.start, timeZone: "America/New_York" },
-            end: { dateTime: SALON.end, timeZone: "America/New_York" },
+            ...event,
             extendedProperties: {
-              // Google Calendar's generated types omit the documented null deletion value.
-              private: properties as Record<string, string>,
+              ...event.extendedProperties,
+              private: privateProperties,
             },
           },
         }, { headers: { "If-Match": etag }, retry: false });
