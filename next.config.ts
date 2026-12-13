@@ -13,6 +13,11 @@ const nextConfig: NextConfig = {
   async redirects() {
     return [
       {
+        source: "/lux-roses.html",
+        destination: "/lux-roses",
+        permanent: false,
+      },
+      {
         // Stable, reusable patient-facing address for phone and QR-code use.
         // Keep this temporary so a future intake provider can be swapped
         // without browsers permanently caching the external destination.
