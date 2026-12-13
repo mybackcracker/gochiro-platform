@@ -1,5 +1,5 @@
 import "next/dist/compiled/server-only";
-import { google } from "googleapis";
+import { google, type calendar_v3 } from "googleapis";
 import { loadServiceAccountKey } from "./googleAuth";
 import { SalonCalendarStore } from "./salonCalendarStore.mjs";
 import { decodeRoster, encodeRoster } from "./salonRosterEnvelope.mjs";
@@ -41,10 +41,7 @@ export function getSalonStore() {
   const transport = {
     async read(id: string) {
       try {
-        const { data } = await calendar.events.get({
-          calendarId, eventId: id,
-          fields: "etag,summary,status,visibility,attendees,organizer,start,end,extendedProperties",
-        });
+        const { data } = await calendar.events.get({ calendarId, eventId: id });
         if (data.summary !== "Lux and Roses Group Visit" || data.status !== "confirmed" ||
             data.visibility !== "private" || data.attendees?.length ||
             data.organizer?.email !== owner ||
@@ -55,22 +52,34 @@ export function getSalonStore() {
         return {
           etag: data.etag,
           description: decodeRoster(data.extendedProperties?.private, rosterKey, id),
+          event: data,
         };
       } catch (error) {
         return normalize(error);
       }
     },
-    async compareAndSwap(id: string, etag: string, description: string) {
+    async compareAndSwap(
+      id: string,
+      etag: string,
+      description: string,
+      snapshot: { event: calendar_v3.Schema$Event },
+    ) {
       try {
-        const properties = encodeRoster(description, rosterKey, id);
-        await calendar.events.patch({
+        const event = snapshot.event;
+        const privateProperties = { ...event.extendedProperties?.private };
+        for (const [name, value] of Object.entries(encodeRoster(description, rosterKey, id))) {
+          if (value === null) delete privateProperties[name];
+          else privateProperties[name] = value;
+        }
+        await calendar.events.update({
           calendarId,
           eventId: id,
           sendUpdates: "none",
           requestBody: {
+            ...event,
             extendedProperties: {
-              // Google Calendar's generated types omit the documented null deletion value.
-              private: properties as Record<string, string>,
+              ...event.extendedProperties,
+              private: privateProperties,
             },
           },
         }, { headers: { "If-Match": etag }, retry: false });
