@@ -56,8 +56,8 @@ export async function GET(request: Request) {
       const result = await registerForSalon(input, "192.0.2.1", input.quotedFee);
       return salonResponse({ status: result.status, fee: result.fee });
     } catch (error) {
-      const e = error as { message?: string; status?: number; reason?: string };
-      return salonResponse({ message: e.message, status: e.status, reason: e.reason }, 503);
+      const e = error as { message?: string; status?: number; reason?: string; detail?: string };
+      return salonResponse({ message: e.message, status: e.status, reason: e.reason, detail: e.detail }, 503);
     }
   }
   return register(testRegistration);

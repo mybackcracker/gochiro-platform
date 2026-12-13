@@ -32,11 +32,14 @@ export function getSalonStore() {
   const calendar = google.calendar({ version: "v3", auth });
 
   function normalize(error: unknown): never {
-    const e = error as { response?: { status?: number; data?: { error?: { errors?: Array<{ reason?: string }> } } }; code?: number };
-    const result = new Error("Salon Calendar request failed.") as Error & { status?: number; reason?: string };
+    const e = error as { response?: { status?: number; data?: { error?: { errors?: Array<{ reason?: string; location?: string; message?: string }> } } }; code?: number };
+    const result = new Error("Salon Calendar request failed.") as Error & { status?: number; reason?: string; detail?: string };
     result.status = e.response?.status ?? e.code;
     const reason = e.response?.data?.error?.errors?.[0]?.reason;
     if (reason && /^[a-zA-Z0-9_]+$/.test(reason)) result.reason = reason;
+    const item = e.response?.data?.error?.errors?.[0];
+    const detail = [item?.location, item?.message].filter(Boolean).join(" ");
+    if (/^[a-zA-Z0-9 ._-]{1,100}$/.test(detail)) result.detail = detail;
     throw result;
   }
 
@@ -70,6 +73,9 @@ export function getSalonStore() {
           eventId: id,
           sendUpdates: "none",
           requestBody: {
+            summary: "Lux and Roses Group Visit",
+            start: { dateTime: SALON.start, timeZone: "America/New_York" },
+            end: { dateTime: SALON.end, timeZone: "America/New_York" },
             extendedProperties: {
               // Google Calendar's generated types omit the documented null deletion value.
               private: properties as Record<string, string>,
