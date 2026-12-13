@@ -1,3 +1,5 @@
+import { google } from "googleapis";
+import { loadServiceAccountKey } from "@/lib/googleAuth";
 import { timingSafeEqual } from "node:crypto";
 import { POST as register } from "@/app/api/lux-roses/route";
 import { listSalonRegistrations, registerForSalon } from "@/lib/salonRegistration";
@@ -16,6 +18,39 @@ export async function GET(request: Request) {
   if (process.env.VERCEL_ENV !== "preview" || secret.length !== 43 || supplied.length !== 43 ||
       !timingSafeEqual(supplied, Buffer.from(secret))) {
     return salonResponse({ error: "Not found." }, 404);
+  }
+
+  if (url.searchParams.get("step") === "probe") {
+    const key = loadServiceAccountKey();
+    const owner = process.env.GOCHIRO_CALENDAR_OWNER || "contact@mybackcracker.com";
+    const auth = new google.auth.JWT({ email: key.client_email, key: key.private_key,
+      subject: owner, scopes: ["https://www.googleapis.com/auth/calendar"] });
+    const api = google.calendar({ version: "v3", auth });
+    const calendarId = process.env.GOCHIRO_SALON_CALENDAR_ID || owner;
+    const eventId = process.env.GOCHIRO_SALON_EVENT_ID!;
+    const identity = { calendarId, eventId };
+    const results: unknown[] = [];
+    for (const mode of ["patch", "update"] as const) {
+      const { data } = await api.events.get(identity);
+      if (data.description !== "Temporary synthetic registration test. Free on calendar. No appointment or real attendees." ||
+          data.visibility !== "private" || data.transparency !== "transparent" || data.attendees?.length) {
+        return salonResponse({ error: "Unexpected test event." }, 409);
+      }
+      const extendedProperties = { ...data.extendedProperties,
+        private: { ...data.extendedProperties?.private, syntheticIntegrationProbe: "confirmed" } };
+      const requestBody = mode === "patch" ? { extendedProperties } : { ...data, extendedProperties };
+      try {
+        const saved = await api.events[mode]({ ...identity, requestBody, sendUpdates: "none" },
+          { headers: { "If-Match": data.etag! }, retry: false });
+        results.push({ mode, status: saved.status, saved: saved.data.extendedProperties?.private?.syntheticIntegrationProbe === "confirmed" });
+      } catch (error) {
+        const e = error as { response?: { status?: number; data?: { error?: { message?: string; errors?: Array<{ reason?: string; message?: string; location?: string }> } } } };
+        const detail = e.response?.data?.error;
+        results.push({ mode, status: e.response?.status, message: detail?.message,
+          errors: detail?.errors?.map(({ reason, message, location }) => ({ reason, message, location })) });
+      }
+    }
+    return salonResponse(results);
   }
 
   if (url.searchParams.get("step") === "inspect") {
