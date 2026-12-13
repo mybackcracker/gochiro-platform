@@ -28,6 +28,7 @@ export interface IntakeAuthorizationRecord {
 
 export interface IntakeLedger {
   createIfNoActiveAuthorization(record: IntakeAuthorizationRecord): Promise<boolean>;
+  canReuseAuthorization?(record: IntakeAuthorizationRecord, now: Date): Promise<boolean>;
 }
 
 export function generateIntakeToken(): string {
@@ -58,6 +59,17 @@ export class GoogleSheetsIntakeLedger implements IntakeLedger {
     private readonly spreadsheetId: string,
     private readonly sheets: sheets_v4.Sheets,
   ) {}
+
+  async canReuseAuthorization(record: IntakeAuthorizationRecord, now: Date): Promise<boolean> {
+    const range = `'${INTAKE_AUTH_SHEET}'!A:G`;
+    const current = await this.sheets.spreadsheets.values.get({ spreadsheetId: this.spreadsheetId, range });
+    const rows = current.data.values;
+    validateLedgerHeaders(rows);
+    return (rows ?? []).slice(1).some(row =>
+      row[0] === record.tokenHash && row[1] === record.appointmentReference &&
+      row[3] === "ACTIVE" && Date.parse(row[2]) > now.getTime()
+    );
+  }
 
   async createIfNoActiveAuthorization(record: IntakeAuthorizationRecord): Promise<boolean> {
     const range = `'${INTAKE_AUTH_SHEET}'!A:G`;
