@@ -80,12 +80,18 @@ test("retry is idempotent and does not disclose other registrations", () => {
 test("messages distinguish approval from receipt and omit the internal end time and cancellation fees", () => {
   const state = emptyRoster();
   const row = addRegistration(state, patient(1, "first"), cutoff + 1);
-  const pending = confirmation(row);
+  const intakeUrl = "https://www.gochiromobile.com/group-intake";
+  const pending = confirmation(row, intakeUrl);
   assert.match(pending.text, /pending clinician approval/);
-  assert.doesNotMatch(pending.text, /confirmed|7:30|cancellation fee/);
+  assert.doesNotMatch(pending.text, /confirmed|group-intake|7:30|cancellation fee/);
   approveRegistration(state, row.requestId, cutoff + 2);
-  const approved = confirmation(row, "https://example.invalid/intake?t=test");
+  const approved = confirmation(row, intakeUrl);
   assert.match(approved.text, /Your place is confirmed/);
-  assert.match(approved.text, /Complete your intake/);
-  assert.doesNotMatch(approved.text, /7:30|cancellation fee/);
+  assert.ok(approved.text.includes("Complete your intake before the visit: " + intakeUrl));
+  assert.doesNotMatch(approved.text, /expires|7:30|cancellation fee/);
+
+  const returning = addRegistration(state, patient(2), cutoff);
+  assert.doesNotMatch(confirmation(returning, intakeUrl).text, /group-intake/);
+  withdrawRegistration(state, row.requestId, cutoff + 3, "cancelled");
+  assert.doesNotMatch(confirmation(row, intakeUrl).text, /group-intake/);
 });

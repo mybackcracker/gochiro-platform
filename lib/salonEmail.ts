@@ -1,11 +1,8 @@
 import "next/dist/compiled/server-only";
-import { createHmac } from "node:crypto";
 import { sendEmail } from "./gmail";
-import { BOOKING_NOTIFICATION_EMAIL, PUBLIC_CONTACT_EMAIL } from "./gochiro";
-import { issueIntakeLink } from "./intakeIssuance";
+import { BOOKING_NOTIFICATION_EMAIL, GROUP_INTAKE_URL, PUBLIC_CONTACT_EMAIL } from "./gochiro";
 import { getSalonStore } from "./salonGoogleTransport";
-import { salonIntakeReady } from "./salonRegistration";
-import { confirmation, freezeRate, SALON, SalonRuleError, type SalonEmail } from "./salonRules.mjs";
+import { confirmation, freezeRate, SalonRuleError, type SalonEmail } from "./salonRules.mjs";
 
 const claimWindow = 5 * 60 * 1000;
 
@@ -36,38 +33,26 @@ export async function deliverSalonEmails(requestId: string) {
     const { row, job } = delivery;
     let deliveryStatus: SalonEmail["status"] = "review";
     try {
-      let intakeLink: string | undefined;
-      if (job.recipient === "patient" && row.kind === "first" && row.status === "confirmed") {
-        if (!salonIntakeReady() || !row.intakeReference || Date.now() >= Date.parse(SALON.start)) {
-          throw new Error("Secure intake is unavailable.");
-        }
-        const rawToken = createHmac("sha256", process.env.GOCHIRO_SALON_ROSTER_KEY!)
-          .update("salon-intake-token\0").update(job.id).digest("base64url");
-        intakeLink = (await issueIntakeLink(row.intakeReference, new Date(SALON.start), {
-          generateToken: () => rawToken,
-          reuseMatchingAuthorization: true,
-        })) ?? undefined;
-        if (!intakeLink) throw new Error("Secure intake issuance needs review.");
-      }
-
       const message = job.recipient === "practice" ? {
         subject: "Lux and Roses Group Visit — registration activity",
         text: "A registration has been received. Open the clinician roster to review it.\n" +
           "https://www.gochiromobile.com/lux-roses/clinician",
-      } : confirmation(row, intakeLink);
+      } : confirmation(row, GROUP_INTAKE_URL);
       const to = job.recipient === "practice" ? BOOKING_NOTIFICATION_EMAIL : row.email;
+      const intakeUrl = escapeHtml(GROUP_INTAKE_URL);
+      const html = escapeHtml(message.text).replace(intakeUrl, `<a href="${intakeUrl}">${intakeUrl}</a>`);
       await sendEmail({
         ...message,
         to,
         fromName: "Go Chiro Mobile",
         fromAddress: PUBLIC_CONTACT_EMAIL,
         messageId: salonMessageId(job.id),
-        html: '<div style="white-space:pre-wrap">' + escapeHtml(message.text) + "</div>",
+        html: '<div style="white-space:pre-wrap">' + html + "</div>",
       });
       deliveryStatus = "sent";
     } catch {
       // A network failure can leave Gmail delivery indeterminate. Retrying
-      // blindly could send duplicates or issue another intake authorization.
+      // blindly could send duplicate messages.
       console.error("A salon email needs staff review.");
     }
 

@@ -6,19 +6,13 @@ import {
   SalonRuleError, withdrawRegistration, type SalonRegistration, type SalonRoster,
 } from "./salonRules.mjs";
 
-export function salonIntakeReady() {
-  return process.env.GOCHIRO_SALON_INTAKE_VERIFIED === "true" &&
-    process.env.GOCHIRO_INTAKE_LINKS_ENABLED === "true" &&
-    Boolean(process.env.GOCHIRO_INTAKE_AUTH_SPREADSHEET_ID && process.env.GOCHIRO_INTAKE_BASE_URL);
-}
-
 export async function readSalonPricing() {
   const now = Date.now();
   const fallback = salonPricing(emptyRoster(), now);
   try {
     if (salonEnabled() && !fallback.closed) {
       const { state } = await getSalonStore().read();
-      return { ...salonPricing(state, now), firstAvailable: salonIntakeReady() };
+      return salonPricing(state, now);
     }
   } catch {
     console.error("Salon pricing could not be loaded.");
@@ -27,7 +21,6 @@ export async function readSalonPricing() {
     ...fallback,
     returning: fallback.late ? null : fallback.returning,
     closed: true,
-    firstAvailable: false,
   };
 }
 
@@ -47,14 +40,10 @@ export async function registerForSalon(
     const previousLength = state.rows.length;
     const row = addRegistration(state, input, now);
     if (state.rows.length > previousLength) {
-      if (row.kind === "first" && !salonIntakeReady()) {
-        throw new SalonRuleError("Please contact us to request a first-time visit.");
-      }
       if (typeof quotedFee !== "number" || quotedFee < row.fee) {
         throw new SalonRuleError("Pricing has changed. Refresh this page to review it before submitting.");
       }
       recordSubmission(state, fingerprint, now);
-      row.intakeReference = "salon-" + patientJobId;
       row.mail = [
         { id: patientJobId, recipient: "patient", stage: row.status, status: "queued" },
         { id: practiceJobId, recipient: "practice", stage: row.status, status: "queued" },
@@ -89,9 +78,6 @@ export async function decideSalonRegistration(
     const now = Date.now();
     const old = state.rows.find(row => row.requestId === requestId);
     if (!old) throw new SalonRuleError("Request not found.");
-    if (action === "approve" && old.kind === "first" && !salonIntakeReady()) {
-      throw new SalonRuleError("Secure first-time intake is unavailable.");
-    }
     if (old.mail?.some(job => job.recipient === "patient" && job.status === "sending" &&
         (job.claimedAt ?? now) + 5 * 60 * 1000 > now)) {
       throw new SalonRuleError("A patient email is sending. Please try again shortly.");

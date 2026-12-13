@@ -4,7 +4,7 @@ import { useRef, useState, type FormEvent } from "react";
 import styles from "./registration.module.css";
 
 type Visit = "first" | "returning";
-type Pricing = { first: number; returning: number | null; late: boolean; closed: boolean; firstAvailable: boolean };
+type Pricing = { first: number; returning: number | null; late: boolean; closed: boolean };
 
 type Receipt = {
   status: "confirmed" | "pending" | "cancelled" | "declined";
@@ -59,7 +59,7 @@ export function Registration({ pricing }: { pricing: Pricing }) {
   }
 
   const price = visit ? pricing[visit] : null;
-  const closed = pricing.closed || (visit === "first" && !pricing.firstAvailable);
+  const closed = pricing.closed;
 
   return (
     <main className={styles.page}>
