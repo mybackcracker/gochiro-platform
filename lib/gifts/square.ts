@@ -56,6 +56,9 @@ export function paymentMatches(record: GiftRecord, payment: SquarePayment, locat
 }
 export async function giftLinkInventory() {
   const links = [];
+  const config = squareConfig();
+  const location = (await squareRequest(`/v2/locations/${encodeURIComponent(config.location)}`)).location;
+  if (!location || location.id !== config.location || location.status !== "ACTIVE") throw new Error("Square merchant location is not active.");
   let cursor: string | undefined;
   do {
     const data = await squareRequest(`/v2/online-checkout/payment-links?limit=100${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`);
@@ -68,5 +71,5 @@ export async function giftLinkInventory() {
     }
     cursor = data.cursor;
   } while (cursor);
-  return links;
+  return { location: { id: location.id, name: location.name, status: location.status }, environment: config.environment, links };
 }

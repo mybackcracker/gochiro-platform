@@ -2,7 +2,7 @@ import { certificateToken, PRIVATE_HEADERS, safeEqual, secret } from "@/lib/gift
 import { giftStore } from "@/lib/gifts/registry";
 import { mutateGift, redeemRecord } from "@/lib/gifts/model";
 import { deliverGift, reconcileGiftPayment } from "@/lib/gifts/service";
-import { giftLinkInventory } from "@/lib/gifts/square";
+import { giftLinkInventory, getSquarePayment, paymentMatches, squareConfig } from "@/lib/gifts/square";
 import { giftCatalog } from "@/lib/gifts/catalog";
 import { findRegion } from "@/lib/gochiro";
 import { sendGiftEmail } from "@/lib/gifts/email";
@@ -30,6 +30,8 @@ export async function POST(request: Request) {
       r = await mutateGift(giftStore, r.id, current => ({ ...current, refundHold: true }));
     } else if (b.action === "clear-hold") {
       if (b.reviewConfirmed !== true || !r.paymentId || !r.remainingCents || r.refundedCents >= r.quote.amountCents) throw new Error("Review is incomplete.");
+      const verified = await getSquarePayment(r.paymentId);
+      if (verified.status !== "COMPLETED" || !paymentMatches(r, verified, squareConfig().location)) throw new Error("Payment does not match the certificate.");
       r = await mutateGift(giftStore, r.id, current => ({ ...current, refundHold: false, paymentStatus: "COMPLETED",
         events: [...current.events, { id: crypto.randomUUID(), action: "owner-cleared-hold", at: new Date().toISOString() }] }));
     } else if (b.action === "transfer") {

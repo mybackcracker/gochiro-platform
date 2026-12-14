@@ -90,7 +90,7 @@ Printable certificates use a high-entropy HMAC bearer link; no third-party asset
 
 ## Verification and limits
 
-Local dependency installation was blocked by the environment's npm network policy. Dependency-free Node 24 tests cover pricing, validation, Square request construction, duplicate issuance, payment verification, signature rejection, refunds, double-redemption, and HTML escaping. The normal Next build/type checks are run in the isolated Vercel preview when available. See final task report for actual build results.
+Local dependency installation was blocked by the environment's npm network policy. Eleven gift workflow tests and three Apps Script registry tests pass using dependency-free Node 24. They cover pricing, validation, Square request construction, duplicate issuance, payment verification, signature rejection, refunds, double-redemption, HTML escaping, atomic registry writes, and spreadsheet formula escaping. Nine focused existing booking/ZIP/weekend contract tests also pass locally. The full suite was attempted in Vercel: TypeScript test compilation passed, but two pre-existing Forms/navigation and SEO-navigation assertions fail against unchanged main-branch header code. Those unrelated files are deliberately untouched. A focused remote test/build is used to verify this change; see final task report for its actual result.
 
 Not verified: live merchant access/inventory, production gift links, deployed registry, registered webhook, and real email delivery. Vercel confirms Square environment-variable names exist, but sensitive values are not readable through the connected API. No credentials were copied or printed. These are genuine connection/configuration blockers, not completed work.
 
