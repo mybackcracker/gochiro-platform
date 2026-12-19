@@ -19,9 +19,9 @@ export async function generateMetadata({
   const content = getLocalArea(slug);
   if (!content) return {};
   return {
-    // Put the location first so Google's compact mobile sitelinks remain
-    // distinguishable instead of all truncating to "Mobile Chiropractor…".
-    title: `${content.town}, PA Mobile Chiropractor | Go Chiro Mobile`,
+    // Test broader local search wording in Boothwyn only; preserve the established
+    // location-first title format for all other service-area pages.
+    title: content.slug === "boothwyn" ? content.metaTitle : `${content.town}, PA Mobile Chiropractor | Go Chiro Mobile`,
     description: content.metaDescription,
     alternates: { canonical: `/service-areas/${content.slug}` },
   };
