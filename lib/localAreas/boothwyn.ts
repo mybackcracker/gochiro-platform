@@ -7,18 +7,18 @@ export const boothwyn: LocalAreaContent = {
   slug: "boothwyn",
   town: "Boothwyn",
 
-  metaTitle: "Mobile Chiropractor in Boothwyn, PA — Go Chiro Mobile",
-  metaDescription: "Mobile, house-call chiropractic care in Boothwyn and surrounding communities. Additional locations available by arrangement.",
+  metaTitle: "Chiropractor in Boothwyn, PA — We Come to You",
+  metaDescription: "Dr. David DeFries provides chiropractic care at your home or workplace in Boothwyn and Upper Chichester. Practicing since 2003. Check fees and availability online.",
 
   heroEyebrow: "Service Area",
-  heroHeading: "Mobile Chiropractor in Boothwyn, PA",
-  heroLede: "In-home chiropractic care, brought directly to your home or workplace in Boothwyn and Upper Chichester.",
+  heroHeading: "Chiropractor in Boothwyn, PA — We Come to You",
+  heroLede: "Care for back pain, neck pain, stiffness and mobility concerns at your home or workplace in Boothwyn and Upper Chichester.",
   heroParagraphs: [
-    "Go Chiro Mobile provides mobile chiropractic care in Boothwyn and Upper Chichester, Pennsylvania, along Chichester Avenue and Route 322, also reaching Lower Chichester, Trainer and Marcus Hook.",
-    "Every visit is provided by Dr. David DeFries, DC, a licensed Doctor of Chiropractic, who brings evaluation and treatment directly to your home or workplace rather than requiring a trip to an office.",
+    "Dr. David DeFries, DC, is a third-generation chiropractor who has practiced since 2003, including approximately 15 years in Boothwyn before transitioning to mobile care.",
+    "Your first visit includes an examination and, when appropriate, treatment. We discuss your findings and goals, with your exact visit fee shown before you book.",
   ],
   heroImage: LAPTOP_CONSULTATION_IMAGE,
-  heroCta: "Book a Chiropractic Visit in Boothwyn",
+  heroCta: "Check Availability & Fees",
 
   clinicalCareHeading: "Chiropractic Care Focused on Getting You Moving",
   clinicalCareIntro:
@@ -27,10 +27,10 @@ export const boothwyn: LocalAreaContent = {
   clinicalCareClosing:
     "Because the visit comes to you in Boothwyn or Upper Chichester, care fits around work and family instead of competing with them.",
 
-  connectionHeading: "A Longtime Resident of the Boothwyn Area",
+  connectionHeading: "From a Boothwyn Practice to Care at Your Location",
   connectionParagraphs: [
-    "Dr. DeFries is a longtime resident of the Boothwyn/Upper Chichester area. Before moving to the mobile model that became Go Chiro Mobile, he practiced in Boothwyn for approximately 15 years.",
-    "That local familiarity carries directly into the mobile practice — care built around the same community he has lived and practiced in, now brought to the patient's own home or workplace.",
+    "Dr. DeFries knows the Boothwyn and Upper Chichester communities from years of living and practicing in the area, including the neighborhoods along Chichester Avenue and Route 322.",
+    "Today, that same local care comes to you — in Boothwyn, Upper Chichester and nearby communities such as Lower Chichester, Trainer and Marcus Hook.",
   ],
   connectionImage: DOCTOR_PORTRAIT_IMAGE,
 
@@ -67,7 +67,7 @@ export const boothwyn: LocalAreaContent = {
   workplaceHeading: "Workplace and Group Chiropractic Visits Near Boothwyn",
   workplaceParagraphs: [
     "Group Visits bring wellness-focused chiropractic care directly to a workplace or other single location for two or more people at once — a practical option for employers in the Boothwyn area.",
-    "Group Visits focus on wellness-focused care, not acute injuries or complex new complaints. Pricing is based on group size and location, with an additional charge for each new patient and for weekend scheduling. Your complete group total is shown before booking.",
+    "Group Visits are for routine, wellness-focused care, not acute injuries or complex new complaints. Pricing is based on group size and location, with an additional charge for each new patient and for weekend scheduling. Your complete group total is shown before booking.",
   ],
   workplaceCta: "Ask About a Group or Workplace Visit",
 
