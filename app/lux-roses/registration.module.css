@@ -1,0 +1,48 @@
+.page {
+  flex: 1;
+  width: 100%;
+  background: #edf3f7;
+  color: #142a3c;
+  font: 16px/1.6 Arial, sans-serif;
+}
+
+.frame { max-width: 500px; margin: 0 auto; padding: 30px 18px; }
+.brand { margin-bottom: 24px; font-size: 15px; font-weight: 800; letter-spacing: 1px; }
+.brand span { font-weight: 400; }
+.card {
+  background: #fff;
+  border: 1px solid #d6e1e9;
+  border-radius: 22px;
+  padding: 28px 24px;
+  box-shadow: 0 14px 38px #142a3c0a;
+}
+.card h1 { font: 700 clamp(1.85rem, 7vw, 2.25rem)/1.15 Arial, sans-serif; margin: 0 0 20px; letter-spacing: -1px; }
+.card h2 { font-size: 23px; font-weight: 700; }
+.card h3 { font-size: 16px; font-weight: 700; margin-bottom: 8px; }
+.card p { margin-bottom: 12px; }
+.card .date { color: #526574; margin-bottom: 28px; }
+.date strong { color: #142a3c; }
+.card a:not(.secondary) { color: #175f95; text-decoration: underline; }
+.primary, .secondary {
+  display: block;
+  width: 100%;
+  margin: 12px 0;
+  border: 1px solid #175f95;
+  border-radius: 11px;
+  padding: 14px 18px;
+  background: #175f95;
+  color: #fff;
+  text-align: left;
+  font-weight: 600;
+  cursor: pointer;
+}
+.secondary { background: #fff; color: #175f95; text-decoration: none; }
+.primary:disabled, .back:disabled { opacity: .65; cursor: default; }
+.back { color: #526574; border: 0; background: none; cursor: pointer; margin-bottom: 12px; }
+.price { font-size: 46px; font-weight: 700; line-height: 1.3; }
+.notice { background: #eaf3fa; border-radius: 12px; padding: 16px; }
+.guidance { border-top: 1px solid #d6e1e9; margin: 18px 0; padding-top: 12px; }
+.form { display: grid; gap: 14px; margin-top: 18px; }
+.form label { display: grid; gap: 4px; font-weight: 600; }
+.form input { border: 1px solid #8096a6; border-radius: 8px; padding: 10px 12px; font-weight: 400; width: 100%; }
+.form [role="alert"] { color: #8c2626; }
