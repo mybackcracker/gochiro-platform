@@ -1,10 +1,14 @@
 // Local presentation helper only; does not verify payment, create a code, or redeem a gift.
 // Run after the practice has verified a payment and recorded the code in the restricted ledger.
-const [code, zip] = process.argv.slice(2);
-if (!/^GCM-[0-9A-F]{24}$/.test(code ?? "") || !/^\d{5}$/.test(zip ?? "")) {
-  console.error("Usage: node scripts/render-gift-certificate.mjs <verified GCM- code> <verified ZIP>");
+const [code, zip, packageType = "new-patient"] = process.argv.slice(2);
+if (!/^GCM-[0-9A-F]{24}$/.test(code ?? "") || !/^\d{5}$/.test(zip ?? "") || !["new-patient", "maintenance"].includes(packageType)) {
+  console.error("Usage: node scripts/render-gift-certificate.mjs <verified GCM- code> <verified ZIP> [new-patient|maintenance]");
   process.exit(1);
 }
+const maintenance = packageType === "maintenance";
+const title = maintenance ? "Two Maintenance / Wellness Home Visits" : "New Patient Chiropractic Home Visit";
+const lead = maintenance ? "Two routine weekday wellness visits for an eligible returning patient." : "Give the gift of better movement. One initial home visit including an evaluation, chiropractic treatment when clinically appropriate, and personalized recommendations.";
+const terms = maintenance ? "Covers two weekday maintenance / wellness visits at the standard-area ZIP listed above. For eligible returning patients seen within the last 12 months. 48-hour advance notice required. Keep this certificate for both visits." : "Covers one weekday initial visit at the service ZIP listed above. For weekends or a change of location, contact the practice about options. No obligation to continue care.";
 process.stdout.write(`<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Go Chiro Mobile Gift Certificate</title>
 <style>
@@ -22,10 +26,10 @@ h1{margin:18px 0 8px;font-size:46px;letter-spacing:-1px}h2{font-size:25px;margin
 @media print{body{background:white;padding:0}main{margin:10px;max-width:none;print-color-adjust:exact;-webkit-print-color-adjust:exact}}
 </style></head><body><main>
 <p class="brand">Go Chiro Mobile</p>
-<h1>Gift Certificate</h1><h2>New Patient Chiropractic Home Visit</h2>
-<p class="lead">Give the gift of better movement. One initial home visit including an evaluation, chiropractic treatment when clinically appropriate, and personalized recommendations.</p>
+<h1>Gift Certificate</h1><h2>${title}</h2>
+<p class="lead">${lead}</p>
 <div class="details">Certificate number<b>${code}</b>Service ZIP: <strong>${zip}</strong></div>
-<p class="redeem">To redeem, call or text 610-494-0412.</p>
-<p class="terms">Covers one weekday initial visit at the service ZIP listed above. Weekend visits or a change of location may require an agreed price difference. Appointment is arranged with the practice; no obligation to continue care.</p>
+<p class="redeem">Redeem online at <a href="https://www.gochiromobile.com/book?start=gift">GoChiroMobile.com</a>.</p>
+<p class="terms">${terms}</p>
 <div class="footer"><strong>Dr. David DeFries, DC</strong><br>Third-generation chiropractor · Practicing since 2003<br>GoChiroMobile.com</div>
 </main></body></html>`);

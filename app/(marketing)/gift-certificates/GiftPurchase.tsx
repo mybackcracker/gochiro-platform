@@ -5,10 +5,10 @@ import { giftCheckoutLink, giftQuote } from "@/lib/giftCertificates";
 
 const primary = "block w-full rounded-xl bg-accent px-5 py-4 text-center font-bold text-white transition-colors hover:bg-navy focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2";
 
-export default function GiftPurchase() {
+export default function GiftPurchase({ redemptionReady }: { redemptionReady: boolean }) {
   const [zip, setZip] = useState("");
   const quote = giftQuote(zip);
-  const checkout = giftCheckoutLink(zip);
+  const checkout = redemptionReady ? giftCheckoutLink(zip) : null;
   const complete = zip.length === 5;
   return (
     <div className="rounded-2xl border border-line bg-white p-5 shadow-[0_24px_60px_-32px_rgba(16,38,56,0.35)] sm:p-8">
@@ -45,8 +45,7 @@ export default function GiftPurchase() {
               </>
             ) : (
               <>
-                <p className="mt-5 text-sm leading-relaxed text-muted">Online gift checkout is unavailable. Please contact us to arrange this gift certificate.</p>
-                <a className={primary + " mt-4"} href="sms:+16104940412">Text us to purchase</a>
+                <p className="mt-5 text-sm leading-relaxed text-muted">Online gift certificate purchases are not available yet.</p>
               </>
             )}
           </>

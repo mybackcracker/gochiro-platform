@@ -4,6 +4,7 @@ import { matchesWeekendDay, weekendDates, type WeekendDay } from "@/lib/weekendB
 import { zipRoute, locationRequestPath } from "@/lib/zipRouting";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { giftRedemptionEnabled, validGiftEntitlement, type GiftEntitlement } from "@/lib/giftRedemption";
 import { useRouter } from "next/navigation";
 import {
   INTAKE_URL,
@@ -28,6 +29,8 @@ import {
 
 type Step =
   | "landing"
+  | "gift"
+  | "gift-eligibility"
   | "region"
   | "zip"
   | "weekend"
@@ -63,12 +66,12 @@ function addDaysISO(n: number): string {
 
 // Walks forward from today, skipping weekends, until `count` real business
 // days are collected — so ASAP/This week never offer a day with zero hours.
-function nextBusinessDays(count: number): string[] {
+function nextBusinessDays(count: number, weekdayOnly = false): string[] {
   const result: string[] = [];
   let i = 0;
   while (result.length < count) {
     const iso = addDaysISO(i);
-    if (isBusinessDay(iso)) result.push(iso);
+    if (isBusinessDay(iso) && (!weekdayOnly || ![0, 6].includes(new Date(`${iso}T12:00:00Z`).getUTCDay()))) result.push(iso);
     i++;
   }
   return result;
@@ -133,6 +136,11 @@ export default function BookPage() {
   const [history, setHistory] = useState<Step[]>([]);
   const [patientType, setPatientType] = useState<"new" | "returning" | "group" | null>(null);
   const [policyAgreed, setPolicyAgreed] = useState(false);
+  const [giftCode, setGiftCode] = useState("");
+  const [gift, setGift] = useState<GiftEntitlement | null>(null);
+  const [giftLoading, setGiftLoading] = useState(false);
+  const [giftError, setGiftError] = useState("");
+  const [giftBookingUncertain, setGiftBookingUncertain] = useState(false);
 
   const [zip, setZip] = useState("");
   const zipDestination = zipRoute(zip);
@@ -165,11 +173,11 @@ export default function BookPage() {
   // changes, not on every render.
   const slotsUrl = useCallback(
     (region: Region, visit: VisitType, date: string): string => {
-      const base = `/api/slots?region=${region}&visit=${visit}&date=${date}`;
+      const base = `/api/slots?region=${region}&visit=${visit}&date=${date}${gift ? "&weekdayOnly=true" : ""}`;
       if (visit !== "group-visit") return base;
       return `${base}&newCount=${groupComposition.newCount}&existingCount=${groupComposition.existingCount}`;
     },
-    [groupComposition]
+    [groupComposition, gift]
   );
 
   // Which of the 3 sequential triage questions (Section 2) is showing.
@@ -223,7 +231,7 @@ export default function BookPage() {
   // Existing Square links are weekday fixed-price links. Weekend appointments
   // show the correct weekend fee but are paid at the visit until dedicated
   // weekend Square links are created.
-  const paymentLink = region && visit && appointmentDay !== 0 && appointmentDay !== 6
+  const paymentLink = !gift && region && visit && appointmentDay !== 0 && appointmentDay !== 6
     ? paymentLinkFor(region, visit)
     : "";
 
@@ -269,7 +277,9 @@ export default function BookPage() {
       setZip(initialZip);
       setRegion(initialRegion);
     }
-    if (start === "new") {
+    if (start === "gift" && giftRedemptionEnabled) {
+      setStep("gift");
+    } else if (start === "new") {
       setPatientType("new");
       if (initialRegion) setVisit("new-patient");
       setStep(initialRegion ? "time" : "zip");
@@ -313,6 +323,13 @@ export default function BookPage() {
     }
     const prev = history[history.length - 1];
     setHistory((h) => h.slice(0, -1));
+    if (prev === "gift" || prev === "landing") {
+      setGift(null);
+      setPatientType(null);
+      setVisit(null);
+      setPolicyAgreed(false);
+      setGiftError("");
+    }
     setStep(prev);
   }
 
@@ -346,8 +363,40 @@ export default function BookPage() {
     setAvailableDayTabs([]);
     setPeriod(null);
     setDate("");
-    setDayCandidates(weekendDay === null ? nextBusinessDays(7) : weekendDates(todayISO(), weekendDay));
+    setDayCandidates(weekendDay === null ? nextBusinessDays(7, Boolean(gift)) : weekendDates(todayISO(), weekendDay));
     go("time");
+  }
+
+  async function continueGift() {
+    if (!giftRedemptionEnabled || giftLoading || !zipRegion) return;
+    setGiftLoading(true);
+    setGiftError("");
+    setGift(null);
+    try {
+      const res = await fetch("/api/gift/validate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ code: giftCode, zip }),
+      });
+      const data = await res.json();
+      if (!res.ok || !validGiftEntitlement(data.gift)) {
+        setGiftError(data.error || "Unable to verify this certificate.");
+        return;
+      }
+      setGift(data.gift);
+      setRegion(zipRegion);
+      setAddressZip(zip);
+      setWeekendDay(null);
+      setPolicyAgreed(false);
+      setVisit(data.gift.visit);
+      setPatientType(data.gift.visit === "new-patient" ? "new" : "returning");
+      if (data.gift.visit === "maintenance") go("gift-eligibility");
+      else goToSchedule();
+    } catch {
+      setGiftError("Unable to verify this certificate. Please try again later.");
+    } finally {
+      setGiftLoading(false);
+    }
   }
 
   function continueFromZip() {
@@ -416,7 +465,7 @@ export default function BookPage() {
     const count = b === "asap" ? 3 : 7;
     setAvailableDayTabs([]);
     setDate("");
-    setDayCandidates(nextBusinessDays(count));
+    setDayCandidates(nextBusinessDays(count, Boolean(gift)));
     setFunnelStage("day");
   }
 
@@ -527,6 +576,7 @@ export default function BookPage() {
     if (!addressCity.trim()) errors.addressCity = "City is required.";
     if (!addressState.trim()) errors.addressState = "State is required.";
     if (addressZip.replace(/\D/g, "").length !== 5) errors.addressZip = "Enter a valid 5-digit ZIP code.";
+    if (gift && addressZip.trim() !== zip) errors.addressZip = "Use the service ZIP on your certificate.";
 
     setContactErrors(errors);
     if (Object.keys(errors).length > 0) return;
@@ -536,7 +586,7 @@ export default function BookPage() {
   // Always show confirmation before offering intake. The external intake
   // page must never obscure the fact that the appointment was saved.
   async function confirmBooking() {
-    if (!region || !visit || !selectedSlot || !policyAgreed || bookingLoading) return;
+    if (!region || !visit || !selectedSlot || !policyAgreed || bookingLoading || giftBookingUncertain) return;
     setBookingLoading(true);
     setBookingError(null);
 
@@ -557,6 +607,7 @@ export default function BookPage() {
           addressCity,
           addressState,
           addressZip,
+          ...(gift ? { giftCertificate: { code: giftCode, zip } } : {}),
         }),
       });
       const data = await res.json();
@@ -567,6 +618,7 @@ export default function BookPage() {
           setBookingError(data.error || "That slot was just taken. Please choose another time.");
           go("time");
         } else {
+          if (gift && res.status >= 500) setGiftBookingUncertain(true);
           setBookingError(data.error || "Something went wrong booking this appointment.");
         }
         return;
@@ -577,7 +629,10 @@ export default function BookPage() {
 
       go("confirmed");
     } catch {
-      setBookingError("Couldn't reach the booking system. Check your connection and try again.");
+      if (gift) {
+        setGiftBookingUncertain(true);
+        setBookingError("We could not confirm the booking outcome. Please contact us before trying to book again; your credit may be reserved.");
+      } else setBookingError("Couldn't reach the booking system. Check your connection and try again.");
     } finally {
       setBookingLoading(false);
     }
@@ -667,7 +722,7 @@ export default function BookPage() {
           </>
         )}
         <p><strong>Arrival:</strong> Please allow 15 minutes before or after the scheduled time.</p>
-        <p>Payment is not required to book. You are welcome to pay now or at the time of the visit.</p>
+        <p>{gift ? "One prepaid visit credit will be reserved when you confirm. No additional payment is due for the covered visit." : "Payment is not required to book. You are welcome to pay now or at the time of the visit."}</p>
       </div>
       <a href="/pricing#cancellation-policy" target="_blank" rel="noopener noreferrer" className="mt-3 inline-block font-semibold underline">Read the full cancellation and rescheduling policy</a>
       <label className="mt-4 flex items-start gap-3 font-medium">
@@ -687,8 +742,8 @@ export default function BookPage() {
     <main className="min-h-screen bg-cream px-4 py-4 sm:py-8">
       <p className="mx-auto mb-4 max-w-lg text-sm leading-relaxed text-muted">{SERVICE_AREA_STATEMENT}</p>
       <section className="mx-auto w-full max-w-lg rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6">
-        {step !== "confirmed" && (
-          <button onClick={goBack} className="text-sm font-semibold text-slate-500 hover:text-ink">
+        {step !== "confirmed" && !giftBookingUncertain && (
+          <button onClick={goBack} disabled={giftLoading || bookingLoading} className="text-sm font-semibold text-slate-500 hover:text-ink">
             ← Back
           </button>
         )}
@@ -738,7 +793,34 @@ export default function BookPage() {
               >
                 Group Visit, 2+ People
               </button>
+              {giftRedemptionEnabled && <button onClick={() => go("gift")} className="w-full rounded-xl border border-line px-5 py-4 text-lg font-semibold text-ink hover:border-accent">Redeem a Gift Certificate</button>}
             </div>
+          </>
+        )}
+
+        {step === "gift" && giftRedemptionEnabled && (
+          <>
+            <h1 className="mt-2 text-2xl font-bold text-ink">Redeem a gift certificate</h1>
+            <p className="mt-2 text-muted">Enter the certificate number and service ZIP shown on your certificate. Choose an available weekday appointment with no additional visit payment.</p>
+            <form className="mt-6 space-y-4" onSubmit={e => { e.preventDefault(); void continueGift(); }}>
+              <label className="block text-sm font-semibold text-ink">Certificate number
+                <input autoComplete="off" spellCheck={false} value={giftCode} disabled={giftLoading} onChange={e => setGiftCode(e.target.value)} placeholder="GCM-…" className="mt-2 w-full rounded-xl border border-line p-3 text-base" />
+              </label>
+              <label className="block text-sm font-semibold text-ink">Service ZIP
+                <input inputMode="numeric" value={zip} disabled={giftLoading} onChange={e => setZip(e.target.value.replace(/\D/g, "").slice(0, 5))} placeholder="5-digit ZIP" className="mt-2 w-full rounded-xl border border-line p-3 text-base" />
+              </label>
+              {giftError && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-900">{giftError}</p>}
+              <button type="submit" disabled={giftLoading || !giftCode.trim() || !zipRegion} className="w-full rounded-xl bg-navy px-5 py-4 text-lg font-semibold text-white disabled:bg-slate-300">{giftLoading ? "Checking certificate…" : "Find appointments"}</button>
+              <p className="text-sm text-muted">Need help? <a className="underline" href="tel:6104940412">Call 610-494-0412.</a></p>
+            </form>
+          </>
+        )}
+
+        {step === "gift-eligibility" && gift && (
+          <>
+            <h1 className="mt-2 text-2xl font-bold text-ink">Maintenance / wellness visit</h1>
+            <p className="mt-3 text-muted">This prepaid package is for routine wellness visits for patients seen by Dr. DeFries in the last 12 months. Appointments require at least 48 hours’ notice. If you have a new or worsening complaint, please contact the practice to select the appropriate visit.</p>
+            <button onClick={goToMaintenanceSchedule} className="mt-6 w-full rounded-xl bg-navy px-5 py-4 text-lg font-semibold text-white">I qualify — find appointments</button>
           </>
         )}
 
@@ -1085,7 +1167,7 @@ export default function BookPage() {
         {step === "time" && visit && visit !== "group-visit" && region && (
           <p className="mt-2 text-sm text-muted">
             {VISITS[visit].label}
-            {visit !== "priority-accident" && (
+            {gift ? <> — <strong>Prepaid · {gift.remaining} {gift.remaining === 1 ? "visit" : "visits"} available</strong></> : visit !== "priority-accident" && (
               <>
                 {" — "}
                 {date ? (
@@ -1194,10 +1276,11 @@ export default function BookPage() {
               className="mt-6 w-full rounded-xl border border-line px-4 py-4 text-lg outline-none focus:border-slate-900"
             />
 
+            {gift && <p className="mt-3 text-sm text-muted">Select a Monday–Friday appointment date.</p>}
             {weekendDay !== null && <p className="mt-3 text-sm text-muted">Select a {weekendDay === 6 ? "Saturday" : "Sunday"}. {date && !matchesWeekendDay(date, weekendDay) ? "This date is a different day of the week." : ""}</p>}
             <button
               onClick={() => setFunnelStage("period")}
-              disabled={!date || (weekendDay !== null && !matchesWeekendDay(date, weekendDay))}
+              disabled={!date || (gift && [0, 6].includes(new Date(`${date}T12:00:00Z`).getUTCDay())) || (weekendDay !== null && !matchesWeekendDay(date, weekendDay))}
               className="mt-6 w-full rounded-xl bg-navy px-5 py-4 text-lg font-semibold text-white disabled:cursor-not-allowed disabled:bg-slate-300"
             >
               Continue
@@ -1626,7 +1709,7 @@ export default function BookPage() {
               />
               <ReviewRow label="ZIP" value={zip} />
               <ReviewRow label="Region" value={regionDisplayLabel(region)} />
-              <ReviewRow label="Visit fee" value={formatPrice(price)} emphasize />
+              <ReviewRow label="Visit fee" value={gift ? "Covered by certificate" : formatPrice(price)} emphasize />
             </div>
 
             {bookingError && (
@@ -1637,7 +1720,7 @@ export default function BookPage() {
 
             <button
               onClick={confirmBooking}
-              disabled={bookingLoading || !policyAgreed}
+              disabled={bookingLoading || !policyAgreed || giftBookingUncertain}
               className="mt-5 w-full rounded-xl bg-navy px-5 py-4 text-center text-lg font-semibold text-white disabled:bg-slate-300"
             >
               {bookingLoading ? "Booking…" : "Confirm Appointment"}
@@ -1723,6 +1806,7 @@ export default function BookPage() {
                 })}.`}
             </div>
 
+            {gift && <p className="mt-4 font-semibold text-ink">Your visit is covered by your certificate. {gift.visit === "maintenance" ? "Keep your certificate number for any unused visit credit." : "No additional visit payment is due."}</p>}
             {patientType === "new" && (
               <div className="mt-5 rounded-xl border border-line p-4">
                 <h2 className="font-semibold text-ink">Next step: complete your intake</h2>

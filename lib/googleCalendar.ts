@@ -137,6 +137,7 @@ export interface CreateAppointmentInput {
   // Present only for Group Visit bookings — firstName/lastName/email above
   // are the host's, not a participant's.
   groupComposition?: GroupVisitComposition;
+  giftReservationId?: string;
 }
 
 export async function createAppointment(input: CreateAppointmentInput) {
@@ -162,7 +163,8 @@ export async function createAppointment(input: CreateAppointmentInput) {
       // Keep location as the region label (not the street address) — detectRegion()
       // parses this field on read, so replacing it would break region lookups.
       location: regionLabel,
-      description,
+      description: input.giftReservationId ? description + "\nPrepaid by certificate." : description,
+      ...(input.giftReservationId ? { extendedProperties: { private: { giftReservationId: input.giftReservationId } } } : {}),
       start: { dateTime: input.start.toISOString() },
       end: { dateTime: input.end.toISOString() },
       attendees: [{ email: input.email, displayName: `${input.firstName} ${input.lastName}` }],

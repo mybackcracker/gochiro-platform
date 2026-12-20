@@ -1,56 +1,48 @@
-# Gift certificate launch (new-patient home visits only)
+# Gift certificate and prepaid-visit launch
 
-## Square setup — must be completed before advertising online checkout
+## First release: new-patient gifts
 
-Create two **separate** fixed-price, single-visit payment links. Do not change the normal visit links.
-
-| Payment link name | Price (USD) | Coverage |
+| Dedicated Square payment link (USD) | Price | Coverage |
 | --- | ---: | --- |
-| Go Chiro Mobile Gift Certificate — New Patient (Standard Area) | 100.00 | ZIPs assigned to East, West and Central |
-| Go Chiro Mobile Gift Certificate — New Patient (Premium Area) | 160.00 | ZIPs assigned to Main Line and West Chester |
+| Go Chiro Mobile Gift Certificate — New Patient (Standard Area) | 100.00 | East, West and Central |
+| Go Chiro Mobile Gift Certificate — New Patient (Premium Area) | 160.00 | Main Line and West Chester |
 
-Use the practice's existing merchant location. No tipping, shipping, or variable amount; quantity one if configurable. Use checkout custom field **Recipient's service ZIP code** (required where supported). Obtain the buyer's own email through Square checkout for certificate delivery. Do not collect clinical information or request recipient contact details. Configure the payment links for repeat purchases by different buyers, not individual-use invoice links. If an order can contain multiple certificates, verify and reconcile the individual quantities and recipient ZIPs before issuing; preferably disable quantity adjustment. If taxes, convenience fees, or other charges unexpectedly change the displayed total, resolve them before launch.
+Create separate fixed-price links at the existing practice merchant location. Do not change normal appointment payment links. No tipping, shipping or variable amount. Collect purchaser email and recipient service ZIP (required if supported); no medical information or recipient personal details. Reconcile quantity and amount manually, before issuance. No discounts for new patients.
 
-Description: “One initial chiropractic home visit for a new patient at the selected service ZIP code, Monday–Friday. Includes an initial evaluation, clinically appropriate treatment and personalized recommendations. Certificate emailed after confirmed payment. Call or text 610-494-0412 to redeem and arrange an appointment. Weekend visits or a change of location may require an agreed price difference.”
+Payment description: One initial weekday chiropractic home visit at the purchased service ZIP. Includes evaluation, clinically appropriate treatment and personalized recommendations. Certificate emailed after confirmed payment. Redeem online by entering the certificate number and service ZIP; normal booking and intake apply. No additional visit payment due for covered service.
 
-Confirm each checkout page shows the correct price, item, ZIP field, and buyer email, and that the practice receives the completed transaction including those fields. Do not treat the browser redirect or a buyer screenshot as proof of payment. If the ZIP is missing or the actual ZIP does not match the purchased tier, contact the purchaser rather than issuing a certificate that cannot be honored.
+Confirm both Square hosted pages and payment transaction fields without a real charge. Put verified URLs and corresponding prices in `GIFT_CHECKOUTS` in `lib/giftCertificates.ts`. The purchase page and marketing links stay disabled until both payment links are configured and redemption backend is configured. Rate changes must not invalidate already-issued service credits.
 
-Put the two verified public Square checkout URLs and confirmed base prices in `GIFT_CHECKOUTS` inside `lib/giftCertificates.ts`. Both links must match the current canonical weekday new-patient rates; the page fails closed if either is missing, invalid, stale, a regular visit payment link, or duplicated. If rates change in the future, set both new prices and corresponding checkout links together. Existing paid certificates still cover the original weekday service ZIP as purchased.
+## Proposed later offer — not for sale in this release
 
-The route at `/gift-certificates` is not indexed or linked from marketing surfaces until both configured. Once the URLs have been verified and the ledger is ready, review and deploy the branch. Check the website with a Standard and Premium ZIP, supported and unsupported locations, empty input and mobile layout. Verify both Square pages without placing a real charge. No changes to the existing scheduler are needed for the first release.
+Two weekday standard-area Maintenance / Wellness visits for $100 ($120 regular total). For an eligible returning patient seen within the past 12 months, routine visits only, 48-hour lead time. One code, one credit per booking. Premium-area visits are excluded from this proposed offer; regular premium maintenance is $100 per visit. A separate price/link and eligibility review are necessary before offering premium or weekend packages. Do not issue package credits or create a Square link until the practice approves the offer.
 
-## Issuance (manual verification, reusable certificate)
+## Configure private redemption ledger
 
-Keep a restricted certificate ledger in the practice's Google Workspace. Fields: certificate code, status, service ZIP, amount paid, purchase date, unique Square payment ID, purchaser email, issued date, scheduled date, redeemed date. No recipient names, address, medical history, card details or intake data in the ledger. Do not publish it or add transaction information to this public repository.
+The practice's restricted Google Workspace spreadsheet holds the original purchase/issuance register. The included Apps Script adds two tabs: Gift Credits and Gift Reservations. The latter counts held, booked or used credits; only manually reconciled released credits become available again. Do not share the sheet or collect patient names, addresses, clinical info or card details. The new ledger tabs store only a hash of the certificate identifier, ZIP, visit type, credit count, status, payment reference, opaque reservation identifier and appointment time.
 
-1. Open Square transaction/order and confirm COMPLETED (not pending), gift item, quantity, amount, refund/dispute status, service ZIP and buyer email. Match the ZIP against canonical booking coverage and the amount charged.
-2. Check the unique Square payment ID in the private ledger before issuance. If a matching transaction was previously processed, resend its **existing** certificate if appropriate; do not generate another.
-3. Generate a unique random certificate identifier only after verifying the payment. For example, on a private practice computer: `node -e "console.log('GCM-'+require('node:crypto').randomBytes(12).toString('hex').toUpperCase())"`.
-4. Record code and payment ID, mark Payment verified, and send a certificate by email to the purchaser. Mark Issued once sent. If email fails, retain the existing ledger record and code and retry it.
-5. Use the template below as an email, or generate a print-ready HTML certificate with `node scripts/render-gift-certificate.mjs <verified-code> <verified-zip> > /private/location/certificate.html`. Open privately and print to PDF to attach to the buyer's email. Do not issue a certificate for a test or unverified payment. Keep the PDF and purchaser information private.
+1. In the practice-owned spreadsheet, create a bound Apps Script; paste `scripts/apps-script/gift-ledger.gs`. Set Script Properties `GIFT_LEDGER_SHEET_ID` to that spreadsheet's ID and `GIFT_LEDGER_SECRET` to a privately generated 32-byte hex secret (lowercase 64 hex characters). Never commit or share this secret. Run `setupGiftLedger` once and verify the two tabs. Do not overwrite existing ledger tabs.
+2. Deploy as a web app executing as its practice owner, accessible to Anyone so the website can call it. The script accepts only HMAC-authenticated, timestamp-bounded POSTs and uses LockService to serialize all ledger transactions. Keep its URL private. It never exposes the sheet. Use a separate test deployment and test spreadsheet first.
+3. In Vercel, set server-only `GOCHIRO_GIFT_LEDGER_URL` to its deployed /exec URL and `GOCHIRO_GIFT_LEDGER_SECRET` to the same secret. Enable `NEXT_PUBLIC_GOCHIRO_GIFT_REDEMPTION_ENABLED=true` in **preview only** initially; redeploy. Do not enable in production until the full flow is verified against controlled test records. Keep test credits and actual payments separate.
+4. Exercise valid and invalid ZIP/code, weekday-only scheduling, exhausted credit, simultaneous duplicate attempts, canceled appointment reconciliation and normal payment/intake. Test with a sandbox or synthetic event in a separate calendar, not a real patient or charge. Verify the patient's email lacks all payment links and the calendar event is marked prepaid. Confirm regular appointment booking and payment links are unchanged.
+5. Only then enable production and publish the two new-patient payment links after their seller approval and verification. Do not issue live certificates before this is done.
 
-Subject: Your Go Chiro Mobile Gift Certificate
+## Verify purchase and issue manually
 
-Thank you for giving someone the gift of better movement. Your gift certificate is ready to share or print.
+1. In Square, check COMPLETED payment, exact gift item, quantity, amount, refund/dispute status, ZIP and buyer email. Match the ZIP to the website's price. Do not accept a redirect or screenshot as payment proof. Resolve wrong/missing ZIP or tier with buyer before issuing. One payment ID may authorize only one code in this release.
+2. Check original register and Gift Credits for the payment ID. Never create a second code for the same payment. Run this command privately to generate a random code and a hash (do not send the hash to the buyer):
+   ```sh
+   node -e "const c=require('node:crypto');const code='GCM-'+c.randomBytes(12).toString('hex').toUpperCase();console.log(code);console.log(c.createHash('sha256').update('gochiro-gift:v1:'+code).digest('hex'))"
+   ```
+3. In original restricted register record code, verified ZIP, amount, purchase date, payment ID, email and issuance status. In Gift Credits add one row: generated hash, exact five-digit ZIP, `new-patient`, `1`, `ACTIVE`, unique payment ID. Set credits to ACTIVE only after verifying payment. The proposed maintenance offer would use `maintenance`, `2`, only after program approval.
+4. Generate a print-ready certificate from `node scripts/render-gift-certificate.mjs <verified-code> <verified-zip>` (optional final argument `maintenance` for the future approved offer). Print privately to PDF, attach to buyer's email; mark Issued in original register. If delivery fails, resend same certificate. No dollar amount on the certificate. Do not store codes in GitHub or in analytics/URL query parameters.
 
-GO CHIRO MOBILE
-GIFT CERTIFICATE
-One New Patient Chiropractic Home Visit
+Email: Thanks for giving someone the gift of better movement. Your gift certificate is ready to share or print. To redeem, visit GoChiroMobile.com, select Redeem a Gift Certificate in the scheduler, enter the certificate number and service ZIP, then select an available weekday appointment. No additional payment is due for the covered visit. New-patient intake and normal scheduling policies apply.
 
-Certificate number: [CERTIFICATE CODE]
-Service ZIP: [VERIFIED ZIP]
+## Redemption and exceptions
 
-This certificate covers one initial weekday home visit at the service ZIP listed above, including an evaluation, treatment when clinically appropriate and personalized recommendations.
+The server verifies the code, ZIP, covered visit type and weekday, then uses normal scheduling/lead-time checks. It obtains a durable atomic credit hold before writing the calendar. Held credits count against the balance, including when confirmation fails. Once calendar write succeeds, the hold is marked BOOKED and both confirmation screen and emails indicate prepaid. The calendar stores an opaque reservation ID in private event properties (not the code). When the service occurs, mark the reservation USED. Track payment revocation/refund/chargeback promptly: change credit status to VOID if no longer valid, and review reserved appointments directly.
 
-To arrange your visit, call or text 610-494-0412 with this certificate number and service ZIP. Weekend visits or a change of location may require an agreed price difference. No obligation to continue care.
+If a booking or confirmation outcome is unclear, never release automatically. Reconcile the reservation ID with the practice calendar and verify the status before setting RELEASED or BOOKED. For cancellation/rescheduling, verify the original appointment has been removed and confirm eligibility for credit restoration under normal practice policy before setting RELEASED. Do not alter the credit count or create a new code. No automatic late-cancellation credit forfeiture or extra fee logic is introduced. For weekend or different ZIP, contact practice and clarify options before rebooking. The initial paid service remains covered despite rate changes.
 
-Dr. David DeFries, DC
-GoChiroMobile.com
-
-## Redemption
-
-The recipient contacts the practice, not the regular online checkout. Check the code, matching ZIP, Issued status, and payment/refund/dispute status. If valid, use normal availability and travel rules to arrange a weekday new-patient appointment and mark the ledger Scheduled **before** confirming. Do not send the normal patient Square payment link for this prepaid visit. Send the usual secure intake instructions via the practice's existing process. Do not mark redeemed until the covered visit was delivered. If canceled without treatment, follow the applicable practice policy and restore to Issued where appropriate; do not issue a second code. If a location or weekend is requested, quote the agreed difference before booking. Do not automatically subtract the original purchase amount from the current weekday price for the original service ZIP: that purchased weekday visit is covered.
-
-## Next release
-
-If volume justifies it, use Square payment-completed webhooks with verified signatures and server-side order/amount checks, a persistent idempotent issuance ledger, email retries, and an atomic reservation/redemption state machine. The existing scheduler has no prepaid appointment path; a safe automated integration must ensure patient booking confirmation and payment links reflect verified prepaid coverage, not trust a client-supplied code or flag.
+Issuance, refund/dispute handling and cancellation reconciliation remain manual. Future improvement: Square signed payment/refund webhooks and automatic idempotent certificate delivery. Keep all payment and patient data out of the repository.

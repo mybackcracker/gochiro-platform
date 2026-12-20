@@ -1,5 +1,6 @@
 import { SERVICE_AREA_STATEMENT } from "@/lib/serviceArea";
 import Link from "next/link";
+import { giftLedgerConfigured } from "@/lib/giftLedger";
 import { giftProgramReady } from "@/lib/giftCertificates";
 import { PUBLIC_CONTACT_EMAIL, BUSINESS_NAME, BUSINESS_PHONE, DOCTOR_NAME } from "@/lib/gochiro";
 
@@ -11,7 +12,7 @@ const FOOTER_LINKS = [
   { href: "/philosophy", label: "Our Philosophy" },
   { href: "/what-to-expect", label: "What to Expect" },
   { href: "/pricing", label: "Pricing" },
-  ...(giftProgramReady() ? [{ href: "/gift-certificates", label: "Gift Certificates" }] : []),
+  ...((giftLedgerConfigured() && giftProgramReady()) ? [{ href: "/gift-certificates", label: "Gift Certificates" }] : []),
   { href: "/group-visits", label: "Group Visits" },
   { href: "/workplace-care", label: "Workplace Care" },
   { href: "/service-areas", label: "Service Areas" },

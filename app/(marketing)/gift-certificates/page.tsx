@@ -1,13 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import GiftPurchase from "./GiftPurchase";
+import { giftLedgerConfigured } from "@/lib/giftLedger";
 import { giftProgramReady } from "@/lib/giftCertificates";
 
 export const metadata: Metadata = {
   title: "Chiropractic Home Visit Gift Certificates — Go Chiro Mobile",
   description: "Give someone a first chiropractic home visit. Check their service ZIP code for pricing and eligibility.",
   alternates: { canonical: "/gift-certificates" },
-  robots: { index: giftProgramReady(), follow: giftProgramReady() },
+  robots: { index: giftLedgerConfigured() && giftProgramReady(), follow: giftLedgerConfigured() && giftProgramReady() },
 };
 
 export default function GiftCertificatesPage() {
@@ -29,17 +30,14 @@ export default function GiftCertificatesPage() {
             </ul>
             <p className="mt-6 text-sm text-muted">Dr. David DeFries, DC · Third-generation chiropractor · Practicing since 2003</p>
           </div>
-          <GiftPurchase />
+          <GiftPurchase redemptionReady={giftLedgerConfigured()} />
         </div>
       </section>
       <section className="mx-auto grid max-w-6xl gap-10 px-4 py-12 sm:px-6 sm:py-16 lg:grid-cols-2">
         <div>
           <h2 className="text-2xl font-bold text-navy">Already have a certificate?</h2>
-          <p className="mt-3 max-w-xl leading-relaxed text-muted">Call or text us with your certificate number and service ZIP code. We’ll confirm your certificate, help arrange your first visit and provide any required intake instructions. Please do not pay for the same visit again through our regular online booking links.</p>
-          <div className="mt-5 flex flex-wrap gap-3">
-            <a href="sms:+16104940412" className="rounded-lg bg-accent px-5 py-3 font-bold text-white hover:bg-navy">Text to redeem</a>
-            <a href="tel:+16104940412" className="rounded-lg border border-line px-5 py-3 font-bold text-navy hover:bg-cream">Call 610-494-0412</a>
-          </div>
+          <p className="mt-3 max-w-xl leading-relaxed text-muted">Enter your certificate number and service ZIP code, then choose an available weekday appointment. Your prepaid certificate covers the visit, so there is no need to pay again.</p>
+          {giftLedgerConfigured() ? <Link href="/book?start=gift" className="mt-5 inline-block rounded-lg bg-accent px-5 py-3 font-bold text-white hover:bg-navy">Redeem gift certificate</Link> : <p className="mt-5 text-sm text-muted">Online redemption is not available yet.</p>}
         </div>
         <div>
           <h2 className="text-2xl font-bold text-navy">Good to know</h2>
