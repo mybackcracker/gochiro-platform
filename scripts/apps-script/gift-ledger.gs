@@ -77,6 +77,19 @@ function giftTransaction_(request) {
     }
     if (!/^[0-9a-f]{64}$/.test(request.codeHash || "") || !/^\d{5}$/.test(request.zip || "")) return invalid;
     const rows = giftRows_(credits, GIFT_HEADERS.length);
+    const paymentRows = rows.filter(row => row[5] === request.paymentId);
+    if (paymentRows.length > 1) return conflict;
+    if (paymentRows.length === 1) {
+      const existing = paymentRows[0];
+      if (existing[1] !== request.zip) return conflict;
+      if (matches.length === 1) {
+        if (matches[0].row[1] === "SENT") return { ok: true, delivery: "sent" };
+        if (matches[0].row[1] === "SENDING") return { ok: true, delivery: "pending" };
+        return conflict;
+      }
+      if (existing[0] !== request.codeHash) return { ok: false, reason: "collision" };
+    }
+    if (rows.some(row => row[0] === request.codeHash && row[5] !== request.paymentId)) return { ok: false, reason: "collision" };
     const found = rows.filter(row => row[0] === request.codeHash || row[5] === request.paymentId);
     if (found.length > 1) return conflict;
     if (found.length === 1 &&
@@ -98,11 +111,18 @@ function giftTransaction_(request) {
     return { ok: true, delivery: "send" };
   }
 
-  if (request.action === "confirm") {
+  if (["confirm", "release"].includes(request.action)) {
     if (!/^[0-9a-f-]{36}$/.test(request.reservationId || "")) return invalid;
     const matches = records.map((row, i) => ({ row, i })).filter(x => x.row[0] === request.reservationId);
     if (matches.length !== 1) return invalid;
     const match = matches[0];
+    if (request.action === "release") {
+      if (match.row[3] === "RELEASED") return { ok: true };
+      if (match.row[3] !== "HELD") return invalid;
+      reservations.getRange(match.i + 2, 4, 1, 1).setValues([["RELEASED"]]);
+      SpreadsheetApp.flush();
+      return { ok: true };
+    }
     if (match.row[3] === "BOOKED") return { ok: true };
     if (match.row[3] !== "HELD") return invalid;
     reservations.getRange(match.i + 2, 4, 1, 3).setValues([["BOOKED", match.row[4], new Date().toISOString()]]);
