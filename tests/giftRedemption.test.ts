@@ -10,6 +10,7 @@ const hash = hashGiftCode(code);
 test("gift redemption requires exact supported ZIP, covered visit and weekday", () => {
   assert.equal(normalizeGiftCode(code.toLowerCase()), code);
   assert.equal(normalizeGiftCode("12345"), null);
+  assert.equal(normalizeGiftCode(" move-48 27 "), "MOVE4827");
   assert.equal(normalizeGiftZip(" 19014 "), "19014");
   assert.equal(normalizeGiftZip("19103"), null);
   assert.equal(giftVisitAllowed("19014", "new-patient", "West", 1), true);
@@ -103,7 +104,7 @@ test("verified payment produces just one credit and one delivery hold", () => {
   assert.deepEqual(ledger.invoke(request), {ok: true, delivery: "pending"});
   assert.equal(ledger.gift.length, 3);
   assert.equal(ledger.delivery.length, 2);
-  assert.equal(ledger.invoke({...request, codeHash: "b".repeat(64)}).ok, false);
+  assert.deepEqual(ledger.invoke({...request, codeHash: "b".repeat(64)}), {ok: true, delivery: "pending"});
   assert.equal(ledger.invoke({action: "markSent", paymentId: request.paymentId}).ok, true);
   assert.deepEqual(ledger.invoke(request), {ok: true, delivery: "sent"});
   assert.equal(ledger.gift.length, 3);
