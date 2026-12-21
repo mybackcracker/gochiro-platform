@@ -9,11 +9,12 @@ export function hashGiftCode(code: string): string {
 type GiftRequest =
   | { action: "validate"; codeHash: string; zip: string }
   | { action: "reserve"; codeHash: string; zip: string; visit: GiftVisit; reservationId: string; start: string }
-  | { action: "confirm"; reservationId: string }
+  | { action: "confirm" | "release"; reservationId: string }
   | { action: "issue"; codeHash: string; zip: string; paymentId: string }
   | { action: "markSent"; paymentId: string };
-type Result = { ok: true; gift?: GiftEntitlement; delivery?: "send" | "sent" | "pending" } | { ok: false; reason: "invalid" | "conflict" };
+type Result = { ok: true; gift?: GiftEntitlement; delivery?: "send" | "sent" | "pending" } | { ok: false; reason: "invalid" | "conflict" | "collision" | "rate_limited" };
 
+export class GiftRateLimitError extends Error {}
 export function giftLedgerConfigured(): boolean {
   const url = process.env.GOCHIRO_GIFT_LEDGER_URL || "";
   const secret = process.env.GOCHIRO_GIFT_LEDGER_SECRET || "";
@@ -37,7 +38,8 @@ async function callGiftLedger(request: GiftRequest): Promise<Result> {
   const result: unknown = await response.json();
   if (!result || typeof result !== "object") throw new Error("Gift ledger returned invalid response.");
   const r = result as Result;
-  if (r.ok === false && (r.reason === "invalid" || r.reason === "conflict")) return r;
+  if (r.ok === false && r.reason === "rate_limited") throw new GiftRateLimitError("Too many attempts");
+  if (r.ok === false && ["invalid", "conflict", "collision"].includes(r.reason)) return r;
   if (r.ok !== true || (request.action === "validate" && !validGiftEntitlement(r.gift))) {
     throw new Error("Gift ledger returned invalid response.");
   }
@@ -56,8 +58,12 @@ export async function confirmGift(reservationId: string): Promise<void> {
   if (!(await callGiftLedger({ action: "confirm", reservationId })).ok) throw new Error("Gift confirmation not recorded.");
 }
 
-export async function claimGiftDelivery(paymentId: string, code: string, zip: string): Promise<"send" | "sent" | "pending"> {
+export async function releaseGift(reservationId: string): Promise<void> {
+  if (!(await callGiftLedger({ action: "release", reservationId })).ok) throw Error("Gift release not recorded");
+}
+export async function claimGiftDelivery(paymentId: string, code: string, zip: string): Promise<"send" | "sent" | "pending" | "collision"> {
   const r = await callGiftLedger({ action: "issue", paymentId, zip, codeHash: hashGiftCode(code) });
+  if (!r.ok && r.reason === "collision") return "collision";
   if (!r.ok || !r.delivery || !["send", "sent", "pending"].includes(r.delivery)) throw Error("Gift issuance unavailable");
   return r.delivery;
 }
