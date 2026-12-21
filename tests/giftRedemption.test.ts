@@ -32,7 +32,9 @@ function fakeLedger(visit: string, credits: string) {
   const reservations = [["Reservation ID", "Code hash", "Appointment start UTC", "Status", "Created UTC", "Confirmed UTC"]];
   const delivery = [["Square payment ID", "Delivery state", "Updated UTC"]];
   const sheets = new Map([["Gift Credits", gift], ["Gift Reservations", reservations], ["Gift Delivery", delivery]]);
+  const cache = new Map<string, string>();
   const context = vm.createContext({
+    CacheService: { getScriptCache: () => ({ get: (key: string) => cache.get(key) || null, put: (key: string, value: string) => cache.set(key, value) }) },
     PropertiesService: { getScriptProperties: () => ({ getProperty: () => "fake-sheet" }) },
     SpreadsheetApp: {
       openById: () => ({ getSheetByName: (name: string) => {
@@ -108,4 +110,19 @@ test("verified payment produces just one credit and one delivery hold", () => {
   assert.equal(ledger.invoke({action: "markSent", paymentId: request.paymentId}).ok, true);
   assert.deepEqual(ledger.invoke(request), {ok: true, delivery: "sent"});
   assert.equal(ledger.gift.length, 3);
+});
+
+test("collision and release are safe", () => {
+  const ledger = fakeLedger("new-patient", "1");
+  assert.deepEqual(ledger.invoke({action:"issue", codeHash:hash, zip:"19014", paymentId:"different"}), {ok:false, reason:"collision"});
+  assert.equal(ledger.reserve(first,start1).ok,true);
+  assert.equal(ledger.invoke({action:"release",reservationId:first}).ok,true);
+  assert.equal(ledger.reserve(second,start2).ok,true);
+  assert.equal(ledger.invoke({action:"confirm",reservationId:second}).ok,true);
+  assert.equal(ledger.invoke({action:"release",reservationId:second}).ok,false);
+});
+test("ledger throttles repeated ZIP failures", () => {
+  const ledger = fakeLedger("new-patient","1");
+  for(let i=0;i<20;i++) assert.equal(ledger.validate("19003").ok,false);
+  assert.equal(ledger.validate("19003").reason,"rate_limited");
 });
