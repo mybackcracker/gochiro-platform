@@ -83,23 +83,19 @@ export function renderGiftEmail(delivery: GiftDelivery, zip: string, code: strin
   const link = new URL(redeemUrl);
   link.hash = new URLSearchParams({ code, zip }).toString();
   redeemUrl = link.toString();
-  const giver = delivery.purchaser ? "From " + delivery.purchaser : "";
-  const terms = "One weekday new-patient home visit at the service ZIP shown, including evaluation, treatment when clinically appropriate, and personalized recommendations. No additional payment for the covered visit. Appointment availability and normal scheduling policies apply.";
-  const text = ["GO CHIRO MOBILE", "GIFT CERTIFICATE", "Give the gift of better movement.", "To: " + delivery.recipient, giver,
-    "Certificate number: " + code, "Service ZIP: " + zip, terms,
-    "Redeem at " + redeemUrl + " (your certificate number and ZIP will be filled in automatically).",
-    "Dr. David DeFries, DC · Practicing since 2003 · (610) 494-0412"].filter(Boolean).join("\n\n");
+  const giver = delivery.purchaser ? "A gift from " + delivery.purchaser : "";
+  const intro = "Someone who cares about your health has given you a chiropractic home visit.";
+  const terms = "An initial chiropractic home visit with Dr. David DeFries, including a comprehensive evaluation and treatment when clinically appropriate.";
+  const coverage = "Your weekday visit at the service ZIP shown is already paid for. Appointment availability and normal scheduling policies apply.";
+  const text = ["GO CHIRO MOBILE", "GIFT CERTIFICATE", "Congratulations, " + delivery.recipient + "!", intro, giver, "Your gift includes:", terms, coverage, "Redeem your gift certificate: " + redeemUrl, "Schedule whenever you’re ready.", "Certificate number: " + code, "Service ZIP: " + zip, "Dr. David DeFries, DC · 610-494-0412"].filter(Boolean).join("\n\n");
   return { subject: "Your Go Chiro Mobile gift certificate", text, html:
-    '<div style="font-family:Arial,sans-serif;color:#173b57;max-width:660px;margin:auto;padding:24px;border:3px solid #216498;text-align:center">' +
-    '<p style="font-size:15px;font-weight:bold;letter-spacing:2px;color:#216498">GO CHIRO MOBILE</p>' +
-    '<h1 style="font-size:32px;margin:12px 0">Gift Certificate</h1><p style="font-size:19px">Give the gift of better movement.</p>' +
-    '<p style="font-size:24px;font-weight:bold">To ' + html(delivery.recipient) + '</p>' +
-    (giver ? '<p>' + html(giver) + '</p>' : '') +
-    '<h2 style="font-size:20px">New Patient Chiropractic Home Visit</h2><div style="background:#eaf3fa;padding:18px">' +
-    '<p style="font-size:14px">Certificate number</p><p style="font-size:18px;font-weight:bold;overflow-wrap:anywhere">' + html(code) +
-    '</p><p>Service ZIP: ' + html(zip) + '</p></div><p style="line-height:1.5">' + terms +
-    '</p><p><a style="display:inline-block;background:#216498;color:white;padding:14px 24px;text-decoration:none;border-radius:6px" href="' +
-    html(redeemUrl) + '">Redeem your certificate</a></p><p>Your certificate number and service ZIP will be filled in automatically. Keep this email for your records.</p>' +
-    '<p style="border-top:1px solid #c3d4e1;padding-top:16px">Dr. David DeFries, DC<br>Third-generation chiropractor · Practicing since 2003<br>(610) 494-0412</p></div>'
+    '<div style="font-family:Arial,sans-serif;color:#173b57;max-width:620px;margin:auto;padding:8px;background:#173b57"><div style="background:#fff;border:2px solid #b99a59;padding:24px;text-align:center">' +
+    '<p style="font-size:15px;font-weight:bold;letter-spacing:2px">GO CHIRO MOBILE</p><p style="font-size:13px;letter-spacing:2px;color:#82662e">GIFT CERTIFICATE</p>' +
+    '<h1 style="font-family:Georgia,serif;font-size:30px;margin:24px 0 16px">Congratulations, ' + html(delivery.recipient) + '!</h1>' +
+    '<p style="font-size:17px;line-height:1.6">' + intro + '</p>' + (giver ? '<p style="font-style:italic">' + html(giver) + '</p>' : '') +
+    '<div style="background:#faf7ef;border:1px solid #d9c9a4;padding:18px;text-align:left;margin:24px 0"><h2 style="font-size:19px;margin:0 0 10px">Your gift includes</h2><p style="line-height:1.6;margin:0">' + terms + '</p><p style="line-height:1.6;margin-bottom:0">' + coverage + '</p></div>' +
+    '<p><a style="display:inline-block;background:#173b57;color:#fff;padding:15px 22px;text-decoration:none;border-radius:6px;font-weight:bold" href="' + html(redeemUrl) + '">Redeem Your Gift Certificate</a></p>' +
+    '<p style="font-size:15px">Schedule whenever you’re ready.</p><p style="font-size:14px;border-top:1px solid #b99a59;padding-top:18px">Certificate number: <strong>' + html(code) + '</strong><br>Service ZIP: ' + html(zip) + '</p>' +
+    '<p style="font-size:13px">Dr. David DeFries, DC<br>610-494-0412</p></div></div>'
   };
 }
