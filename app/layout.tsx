@@ -36,7 +36,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         {`window.dataLayer = window.dataLayer || [];
 function gtag(){dataLayer.push(arguments);}
 gtag('js', new Date());
-gtag('config', '${GA_MEASUREMENT_ID}');`}
+if (!(window.location.pathname === '/book' && new URLSearchParams(window.location.search).get('start') === 'gift')) {\n  gtag('config', '${GA_MEASUREMENT_ID}', {page_location: window.location.origin + window.location.pathname + window.location.search});\n}`}
       </Script>
     </html>
   );
