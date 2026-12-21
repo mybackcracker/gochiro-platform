@@ -7,6 +7,8 @@ export const giftRedemptionEnabled = process.env.NEXT_PUBLIC_GOCHIRO_GIFT_REDEMP
 export function normalizeGiftCode(code: unknown): string | null {
   if (typeof code !== "string") return null;
   const normalized = code.trim().toUpperCase();
+  const short = normalized.replace(/[\s-]/g, "");
+  if (/^MOVE\d{4}$/.test(short)) return short;
   return /^GCM-[0-9A-F]{24}$/.test(normalized) ? normalized : null;
 }
 
