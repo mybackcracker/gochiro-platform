@@ -1,5 +1,7 @@
 # Gift certificate and prepaid-visit launch
 
+> The automated purchase section at the end supersedes the initial static-link launch and ordinary manual issuance instructions below. The manual procedure remains useful for verified exception recovery.
+
 ## First release: new-patient gifts
 
 | Dedicated Square payment link (USD) | Price | Coverage |
@@ -45,4 +47,28 @@ The server verifies the code, ZIP, covered visit type and weekday, then uses nor
 
 If a booking or confirmation outcome is unclear, never release automatically. Reconcile the reservation ID with the practice calendar and verify the status before setting RELEASED or BOOKED. For cancellation/rescheduling, verify the original appointment has been removed and confirm eligibility for credit restoration under normal practice policy before setting RELEASED. Do not alter the credit count or create a new code. No automatic late-cancellation credit forfeiture or extra fee logic is introduced. For weekend or different ZIP, contact practice and clarify options before rebooking. The initial paid service remains covered despite rate changes.
 
-Issuance, refund/dispute handling and cancellation reconciliation remain manual. Future improvement: Square signed payment/refund webhooks and automatic idempotent certificate delivery. Keep all payment and patient data out of the repository.
+Refund/dispute handling and cancellation reconciliation remain manual. See the automated issuance and delivery section below. Keep all payment and patient data out of the repository.
+
+## Automatic purchase and delivery (staged, not live)
+
+The two approved dashboard links were created on December 20, 2026 and verified in Square:
+- Standard weekday new patient ($100): https://square.link/u/9APr03Dx
+- Premium weekday new patient ($160): https://square.link/u/fbHZHaC8
+
+**Do not place those reusable dashboard links on the public purchase page.** They cannot safely bind an individual purchaser's browser session to the resulting payment. The website instead uses Square's Checkout API to create a single-use, identically priced checkout for the purchaser's specific service ZIP. Existing appointment links are unchanged. The two dashboard links remain separate, unpublished fallback links; they are not connected to automatic issuance.
+
+1. The buyer enters the recipient's ZIP. The website calculates the exact weekday new-patient price, creates a one-time Square Checkout order and stores a cryptographically signed, HTTP-only browser cookie for seven days. The order note includes the ZIP; no recipient name, medical information or address is sent to Square. Square collects payment and receipt contact details.
+2. Returning from Square, the website retrieves the matching order and associated payment directly through the Orders and Payments APIs. It checks the order and location, COMPLETED payment state, exact USD amount, no tip, and no recorded refund. A redirect or browser-supplied amount is never accepted as payment proof.
+3. Once verified, the buyer enters the recipient's name, optionally their own name, and selects delivery to themselves or directly to the recipient. An email address is entered for the chosen destination. The certificate is an HTML email with a printable blue design, service ZIP, unique redemption code, and a button to open the scheduler.
+4. The authenticated private ledger creates a single credit and a single durable delivery hold under its script lock, then the website sends via the existing practice Gmail sender. A deterministic HMAC-based certificate identifier and unique Square payment ID prevent double issuance. No names or email addresses are stored in the credit ledger. The new Gift Delivery tab records only Square payment ID, delivery state and update time. No gift code is placed in a URL or logged. If sending or confirming delivery is ambiguous, the record remains SENDING; the practice reconciles it rather than risk duplicate delivery or a second certificate.
+5. The recipient redeems through the existing prepaid scheduler flow. Disputes/refunds **after issuance** still require prompt operator reconciliation and voiding; cancellation/restoration is handled under the existing policies. A buyer who loses the checkout browser session or leaves before personalizing must retain the Square receipt and contact the practice for recovery. Do not promise fully unattended exception handling.
+
+### Preview setup before enabling purchases
+
+- Update the dedicated ledger Apps Script with the current script and run `setupGiftLedger` to create the additional Gift Delivery tab. Use a separate sandbox/test spreadsheet and web app deployment first (no actual patients or credits).
+- Set preview-only `GOCHIRO_GIFT_LEDGER_URL`, `GOCHIRO_GIFT_LEDGER_SECRET`, `NEXT_PUBLIC_GOCHIRO_GIFT_REDEMPTION_ENABLED=true`, as described above.
+- Configure Preview Square sandbox `SQUARE_ENVIRONMENT=sandbox`, `SQUARE_ACCESS_TOKEN` and `SQUARE_LOCATION_ID` with separate sandbox credentials. The API must allow checkout creation, orders retrieval and payments retrieval. Do not copy any tokens into the repository.
+- Generate a separate 32-byte lowercase hexadecimal `GOCHIRO_GIFT_PURCHASE_SECRET`. Keep the production value stable and protected; it derives certificate identifiers and signs checkout sessions. Keep preview and production secrets distinct.
+- Set `GOCHIRO_GIFT_RETURN_ORIGIN` to the exact HTTPS preview origin, without trailing slash, and `GOCHIRO_GIFT_TEST_EMAIL` to a practice-controlled test inbox. Sandbox sends are restricted to the test inbox, regardless of the address entered in the form. Ensure the existing authorized Gmail service-account sender works in this environment.
+- Set `GOCHIRO_GIFT_PURCHASE_ENABLED=true` **only in preview** after those configurations. Sandbox is blocked in production. Check checkout host and redirect parameters in the actual Square sandbox; verify valid and invalid ZIPs, both prices, failed and paid checkout, replay/mismatched orders, altered cookie, recipient and buyer email options, duplicate submits, email rendering, and booking with synthetic test credits. Test that standard bookings and receipts are unaffected. Do not use an actual payment card.
+- After end-to-end testing and reconciliation of the refund/dispute handling procedure, set the production merchant credentials, exact production origin, independent production ledger and secret, and enable redemption and purchases deliberately. Until then the public purchase button and marketing links remain hidden. Do not publish the reusable dashboard links.

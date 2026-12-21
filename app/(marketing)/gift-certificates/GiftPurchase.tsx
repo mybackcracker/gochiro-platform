@@ -1,14 +1,29 @@
 "use client";
 
 import { useState } from "react";
-import { giftCheckoutLink, giftQuote } from "@/lib/giftCertificates";
+import { giftQuote } from "@/lib/giftCertificates";
 
 const primary = "block w-full rounded-xl bg-accent px-5 py-4 text-center font-bold text-white transition-colors hover:bg-navy focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2";
 
-export default function GiftPurchase({ redemptionReady }: { redemptionReady: boolean }) {
+export default function GiftPurchase({ purchaseReady }: { purchaseReady: boolean }) {
   const [zip, setZip] = useState("");
   const quote = giftQuote(zip);
-  const checkout = redemptionReady ? giftCheckoutLink(zip) : null;
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  async function checkout() {
+    if (!quote || busy || !purchaseReady) return;
+    setBusy(true);
+    setError("");
+    try {
+      const response = await fetch("/api/gift/checkout", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({zip: quote.zip})});
+      const result = await response.json();
+      if (!response.ok || typeof result.url !== "string") throw new Error(result.error || "Could not open checkout.");
+      window.location.assign(result.url);
+    } catch (error) {
+      setError(error instanceof Error ? error.message : "Could not open checkout.");
+      setBusy(false);
+    }
+  }
   const complete = zip.length === 5;
   return (
     <div className="rounded-2xl border border-line bg-white p-5 shadow-[0_24px_60px_-32px_rgba(16,38,56,0.35)] sm:p-8">
@@ -19,6 +34,7 @@ export default function GiftPurchase({ redemptionReady }: { redemptionReady: boo
         id="gift-zip"
         type="text"
         value={zip}
+        disabled={busy}
         onChange={e => setZip(e.target.value.replace(/\D/g, "").slice(0, 5))}
         inputMode="numeric"
         autoComplete="off"
@@ -37,11 +53,12 @@ export default function GiftPurchase({ redemptionReady }: { redemptionReady: boo
               </div>
               <p className="font-heading text-4xl font-extrabold text-navy">${quote.price}</p>
             </div>
-            {checkout ? (
+            {purchaseReady ? (
               <>
-                <p className="mt-5 text-sm leading-relaxed text-muted">At Square checkout, enter the recipient’s service ZIP code and your own email for delivery. We’ll email your certificate after payment is verified.</p>
-                <a className={primary + " mt-4"} href={checkout}>Purchase securely with Square</a>
-                <p className="mt-2 text-center text-xs text-muted">One visit. No appointment or patient information required to buy.</p>
+                <p className="mt-5 text-sm leading-relaxed text-muted">Pay securely through Square. After payment, personalize your certificate and choose whether to email it to yourself or the recipient.</p>
+                <button disabled={busy} className={primary + " mt-4 disabled:opacity-50"} onClick={checkout}>{busy ? "Opening Square…" : "Purchase securely with Square"}</button>
+                {error && <p role="alert" className="mt-2 text-sm text-red-700">{error}</p>}
+                <p className="mt-2 text-center text-xs text-muted">One visit. No appointment or medical information required to buy.</p>
               </>
             ) : (
               <>

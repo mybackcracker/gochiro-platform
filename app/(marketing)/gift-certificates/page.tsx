@@ -2,13 +2,15 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import GiftPurchase from "./GiftPurchase";
 import { giftLedgerConfigured } from "@/lib/giftLedger";
-import { giftProgramReady } from "@/lib/giftCertificates";
+import { giftPurchaseConfigured } from "@/lib/giftPurchase";
+
+export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "Chiropractic Home Visit Gift Certificates — Go Chiro Mobile",
   description: "Give someone a first chiropractic home visit. Check their service ZIP code for pricing and eligibility.",
   alternates: { canonical: "/gift-certificates" },
-  robots: { index: giftLedgerConfigured() && giftProgramReady(), follow: giftLedgerConfigured() && giftProgramReady() },
+  robots: { index: giftPurchaseConfigured(), follow: giftPurchaseConfigured() },
 };
 
 export default function GiftCertificatesPage() {
@@ -30,7 +32,7 @@ export default function GiftCertificatesPage() {
             </ul>
             <p className="mt-6 text-sm text-muted">Dr. David DeFries, DC · Third-generation chiropractor · Practicing since 2003</p>
           </div>
-          <GiftPurchase redemptionReady={giftLedgerConfigured()} />
+          <GiftPurchase purchaseReady={giftPurchaseConfigured()} />
         </div>
       </section>
       <section className="mx-auto grid max-w-6xl gap-10 px-4 py-12 sm:px-6 sm:py-16 lg:grid-cols-2">

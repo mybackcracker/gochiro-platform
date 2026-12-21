@@ -29,7 +29,8 @@ type Result = { ok: boolean; reason?: string; gift?: { visit: string; remaining:
 function fakeLedger(visit: string, credits: string) {
   const gift = [["Code hash", "Service ZIP", "Visit type", "Credits", "Status", "Square payment ID"], [hash, "19014", visit, credits, "ACTIVE", "synthetic-payment"]];
   const reservations = [["Reservation ID", "Code hash", "Appointment start UTC", "Status", "Created UTC", "Confirmed UTC"]];
-  const sheets = new Map([["Gift Credits", gift], ["Gift Reservations", reservations]]);
+  const delivery = [["Square payment ID", "Delivery state", "Updated UTC"]];
+  const sheets = new Map([["Gift Credits", gift], ["Gift Reservations", reservations], ["Gift Delivery", delivery]]);
   const context = vm.createContext({
     PropertiesService: { getScriptProperties: () => ({ getProperty: () => "fake-sheet" }) },
     SpreadsheetApp: {
@@ -51,7 +52,7 @@ function fakeLedger(visit: string, credits: string) {
   const invoke = (r: Request): Result => JSON.parse(JSON.stringify(context.giftTransaction_(r)));
   const validate = (zip = "19014") => invoke({ action: "validate", codeHash: hash, zip });
   const reserve = (reservationId: string, start: string, requestedVisit = visit) => invoke({ action: "reserve", codeHash: hash, zip: "19014", visit: requestedVisit, reservationId, start });
-  return { gift, reservations, invoke, validate, reserve };
+  return { gift, reservations, delivery, invoke, validate, reserve };
 }
 
 const first = "01234567-0123-4123-8123-012345678901";
@@ -93,4 +94,17 @@ test("voided credits and duplicate payment references are not redeemable", () =>
   ledger.gift[1][4] = "ACTIVE";
   ledger.gift.push(["a".repeat(64), "19014", "new-patient", "1", "ACTIVE", "synthetic-payment"]);
   assert.equal(ledger.validate().ok, false);
+});
+
+test("verified payment produces just one credit and one delivery hold", () => {
+  const ledger = fakeLedger("new-patient", "1");
+  const request = {action: "issue", codeHash: "a".repeat(64), zip: "19014", paymentId: "new-verified-payment"};
+  assert.deepEqual(ledger.invoke(request), {ok: true, delivery: "send"});
+  assert.deepEqual(ledger.invoke(request), {ok: true, delivery: "pending"});
+  assert.equal(ledger.gift.length, 3);
+  assert.equal(ledger.delivery.length, 2);
+  assert.equal(ledger.invoke({...request, codeHash: "b".repeat(64)}).ok, false);
+  assert.equal(ledger.invoke({action: "markSent", paymentId: request.paymentId}).ok, true);
+  assert.deepEqual(ledger.invoke(request), {ok: true, delivery: "sent"});
+  assert.equal(ledger.gift.length, 3);
 });

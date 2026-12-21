@@ -3,6 +3,7 @@
 // Set GIFT_LEDGER_SECRET (64 lowercase hex chars) and GIFT_LEDGER_SHEET_ID in
 // Script Properties before deploying. Run setupGiftLedger once as owner.
 const GIFT_HEADERS = ["Code hash", "Service ZIP", "Visit type", "Credits", "Status", "Square payment ID"];
+const DELIVERY_HEADERS = ["Square payment ID", "Delivery state", "Updated UTC"];
 const RESERVATION_HEADERS = ["Reservation ID", "Code hash", "Appointment start UTC", "Status", "Created UTC", "Confirmed UTC"];
 
 function giftSheet_(name, headers) {
@@ -19,7 +20,7 @@ function setupGiftLedger() {
   const id = PropertiesService.getScriptProperties().getProperty("GIFT_LEDGER_SHEET_ID");
   if (!id) throw Error("Set GIFT_LEDGER_SHEET_ID");
   const book = SpreadsheetApp.openById(id);
-  [["Gift Credits", GIFT_HEADERS], ["Gift Reservations", RESERVATION_HEADERS]].forEach(([name, headers]) => {
+  [["Gift Credits", GIFT_HEADERS], ["Gift Reservations", RESERVATION_HEADERS], ["Gift Delivery", DELIVERY_HEADERS]].forEach(([name, headers]) => {
     if (book.getSheetByName(name)) {
       giftSheet_(name, headers);
       return;
@@ -27,7 +28,7 @@ function setupGiftLedger() {
     const sheet = book.insertSheet(name);
     sheet.getRange(1, 1, 1, headers.length).setValues([headers]).setFontWeight("bold");
     sheet.setFrozenRows(1);
-    sheet.getRange("A:F").setNumberFormat("@");
+    sheet.getRange(1, 1, sheet.getMaxRows(), headers.length).setNumberFormat("@");
     sheet.autoResizeColumns(1, headers.length);
   });
 }
@@ -59,6 +60,43 @@ function giftTransaction_(request) {
   const records = giftRows_(reservations, RESERVATION_HEADERS.length);
   const invalid = { ok: false, reason: "invalid" };
   const conflict = { ok: false, reason: "conflict" };
+
+  // Only the website's authenticated server can issue a credit, after it
+  // verifies the actual Square payment. Never trust a browser redirect.
+  if (["issue", "markSent"].includes(request.action)) {
+    if (typeof request.paymentId !== "string" || !/^[A-Za-z0-9_-]{1,192}$/.test(request.paymentId)) return invalid;
+    const delivery = giftSheet_("Gift Delivery", DELIVERY_HEADERS);
+    const deliveries = giftRows_(delivery, DELIVERY_HEADERS.length);
+    const matches = deliveries.map((row, i) => ({ row, i })).filter(x => x.row[0] === request.paymentId);
+    if (matches.length > 1) return conflict;
+    if (request.action === "markSent") {
+      if (matches.length !== 1 || !["SENDING", "SENT"].includes(matches[0].row[1])) return conflict;
+      delivery.getRange(matches[0].i + 2, 2, 1, 2).setValues([["SENT", new Date().toISOString()]]);
+      SpreadsheetApp.flush();
+      return { ok: true };
+    }
+    if (!/^[0-9a-f]{64}$/.test(request.codeHash || "") || !/^\d{5}$/.test(request.zip || "")) return invalid;
+    const rows = giftRows_(credits, GIFT_HEADERS.length);
+    const found = rows.filter(row => row[0] === request.codeHash || row[5] === request.paymentId);
+    if (found.length > 1) return conflict;
+    if (found.length === 1 &&
+      JSON.stringify(found[0]) !== JSON.stringify([request.codeHash, request.zip, "new-patient", "1", "ACTIVE", request.paymentId])) return conflict;
+    if (matches.length === 1) {
+      if (found.length !== 1) return conflict;
+      if (matches[0].row[1] === "SENT") return { ok: true, delivery: "sent" };
+      if (matches[0].row[1] === "SENDING") return { ok: true, delivery: "pending" };
+      return conflict;
+    }
+    if (!found.length) {
+      credits.appendRow([request.codeHash, request.zip, "new-patient", "1", "ACTIVE", request.paymentId]);
+      SpreadsheetApp.flush();
+    }
+    // Hold the one-time delivery before calling Gmail. An ambiguous send
+    // is reconciled by the practice, never retried to a new destination.
+    delivery.appendRow([request.paymentId, "SENDING", new Date().toISOString()]);
+    SpreadsheetApp.flush();
+    return { ok: true, delivery: "send" };
+  }
 
   if (request.action === "confirm") {
     if (!/^[0-9a-f-]{36}$/.test(request.reservationId || "")) return invalid;

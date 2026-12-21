@@ -9,8 +9,10 @@ export function hashGiftCode(code: string): string {
 type GiftRequest =
   | { action: "validate"; codeHash: string; zip: string }
   | { action: "reserve"; codeHash: string; zip: string; visit: GiftVisit; reservationId: string; start: string }
-  | { action: "confirm"; reservationId: string };
-type Result = { ok: true; gift?: GiftEntitlement } | { ok: false; reason: "invalid" | "conflict" };
+  | { action: "confirm"; reservationId: string }
+  | { action: "issue"; codeHash: string; zip: string; paymentId: string }
+  | { action: "markSent"; paymentId: string };
+type Result = { ok: true; gift?: GiftEntitlement; delivery?: "send" | "sent" | "pending" } | { ok: false; reason: "invalid" | "conflict" };
 
 export function giftLedgerConfigured(): boolean {
   const url = process.env.GOCHIRO_GIFT_LEDGER_URL || "";
@@ -52,4 +54,13 @@ export async function reserveGift(input: { code: string; zip: string; visit: Gif
 }
 export async function confirmGift(reservationId: string): Promise<void> {
   if (!(await callGiftLedger({ action: "confirm", reservationId })).ok) throw new Error("Gift confirmation not recorded.");
+}
+
+export async function claimGiftDelivery(paymentId: string, code: string, zip: string): Promise<"send" | "sent" | "pending"> {
+  const r = await callGiftLedger({ action: "issue", paymentId, zip, codeHash: hashGiftCode(code) });
+  if (!r.ok || !r.delivery || !["send", "sent", "pending"].includes(r.delivery)) throw Error("Gift issuance unavailable");
+  return r.delivery;
+}
+export async function markGiftSent(paymentId: string): Promise<void> {
+  if (!(await callGiftLedger({ action: "markSent", paymentId })).ok) throw Error("Gift delivery confirmation unavailable");
 }
