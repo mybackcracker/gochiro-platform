@@ -34,9 +34,13 @@ export function decodeGiftSession(token: string, secret: string, now = Date.now(
     return value;
   } catch { return null; }
 }
-export function giftCodeForPayment(paymentId: string, secret: string): string {
+export function giftCodeForPayment(paymentId: string, secret: string, attempt = 0): string {
   if (!validSquareId(paymentId)) throw new Error("Invalid payment reference");
-  return "GCM-" + signature(secret, "gift-code-v1", paymentId).slice(0, 24).toUpperCase();
+  if (!Number.isSafeInteger(attempt) || attempt < 0) throw Error("Invalid attempt");
+  for (let round = 0; ; round++) {
+    const sample = parseInt(signature(secret, "gift-code-v2", JSON.stringify([paymentId, attempt, round])).slice(0, 4), 16);
+    if (sample < 60000) return "MOVE" + String(sample % 10000).padStart(4, "0");
+  }
 }
 export function normalizeGiftDelivery(input: unknown): GiftDelivery | null {
   if (!input || typeof input !== "object") return null;
@@ -65,14 +69,22 @@ export function isVerifiedGiftPayment(p: SquareGiftPayment, session: GiftSession
     zero(p.refunded_money) && zero(p.tip_money) && !p.refund_ids?.length;
 }
 export const GIFT_REDEEM_URL = "https://www.gochiromobile.com/book?start=gift";
+export function resolveGiftRedeemUrl(environment: GiftSession["environment"], returnOrigin: string): string {
+  if (environment === "production") return GIFT_REDEEM_URL;
+  if (environment !== "sandbox") throw Error("Invalid environment");
+  const u = new URL(returnOrigin);
+  if (u.protocol !== "https:" || u.origin !== returnOrigin || u.username || u.password || u.port ||
+      !(u.hostname.endsWith(".vercel.app") || ["www.gochiromobile.com", "gochiromobile.com"].includes(u.hostname))) throw Error("Invalid redemption origin");
+  return u.origin + "/book?start=gift";
+}
 const htmlEntities: Record<string, string> = {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"};
 const html = (value: string) => value.replace(/[&<>"']/g, c => htmlEntities[c]);
-export function renderGiftEmail(delivery: GiftDelivery, zip: string, code: string) {
+export function renderGiftEmail(delivery: GiftDelivery, zip: string, code: string, redeemUrl = GIFT_REDEEM_URL) {
   const giver = delivery.purchaser ? "From " + delivery.purchaser : "";
   const terms = "One weekday new-patient home visit at the service ZIP shown, including evaluation, treatment when clinically appropriate, and personalized recommendations. No additional payment for the covered visit. Appointment availability and normal scheduling policies apply.";
   const text = ["GO CHIRO MOBILE", "GIFT CERTIFICATE", "Give the gift of better movement.", "To: " + delivery.recipient, giver,
     "Certificate number: " + code, "Service ZIP: " + zip, terms,
-    "Redeem at " + GIFT_REDEEM_URL + " and enter your certificate number and ZIP.",
+    "Redeem at " + redeemUrl + " and enter your certificate number and ZIP.",
     "Dr. David DeFries, DC · Practicing since 2003 · (610) 494-0412"].filter(Boolean).join("\n\n");
   return { subject: "Your Go Chiro Mobile gift certificate", text, html:
     '<div style="font-family:Arial,sans-serif;color:#173b57;max-width:660px;margin:auto;padding:24px;border:3px solid #216498;text-align:center">' +
@@ -84,7 +96,7 @@ export function renderGiftEmail(delivery: GiftDelivery, zip: string, code: strin
     '<p style="font-size:14px">Certificate number</p><p style="font-size:18px;font-weight:bold;overflow-wrap:anywhere">' + html(code) +
     '</p><p>Service ZIP: ' + html(zip) + '</p></div><p style="line-height:1.5">' + terms +
     '</p><p><a style="display:inline-block;background:#216498;color:white;padding:14px 24px;text-decoration:none;border-radius:6px" href="' +
-    GIFT_REDEEM_URL + '">Redeem your certificate</a></p><p>Enter your certificate number and service ZIP when booking.</p>' +
+    html(redeemUrl) + '">Redeem your certificate</a></p><p>Enter your certificate number and service ZIP when booking.</p>' +
     '<p style="border-top:1px solid #c3d4e1;padding-top:16px">Dr. David DeFries, DC<br>Third-generation chiropractor · Practicing since 2003<br>(610) 494-0412</p></div>'
   };
 }
