@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { claimGiftDelivery, markGiftSent } from "@/lib/giftLedger";
-import { giftOriginMatches, giftPurchaseConfigured, giftPurchaseSecret, GIFT_SESSION_COOKIE, confirmGiftPayment } from "@/lib/giftPurchase";
+import { giftRedeemUrl, giftOriginMatches, giftPurchaseConfigured, giftPurchaseSecret, GIFT_SESSION_COOKIE, confirmGiftPayment } from "@/lib/giftPurchase";
 import { decodeGiftSession, giftCodeForPayment, normalizeGiftDelivery, renderGiftEmail, validSquareId } from "@/lib/giftPurchaseCore";
 import { sendEmail } from "@/lib/gmail";
 import { BUSINESS_NAME, PUBLIC_CONTACT_EMAIL } from "@/lib/gochiro";
@@ -43,13 +43,19 @@ export async function POST(req: NextRequest) {
     if (!payment || !payment.id) return reply({error: unpaid}, 409);
     const to = session.environment === "sandbox" ? process.env.GOCHIRO_GIFT_TEST_EMAIL : delivery.email;
     if (!to || !normalizeGiftDelivery({...delivery, email: to})) throw Error("Delivery not configured");
-    const code = giftCodeForPayment(payment.id, giftPurchaseSecret());
-    const state = await claimGiftDelivery(payment.id, code, session.zip);
+    let code = "";
+    let state: Awaited<ReturnType<typeof claimGiftDelivery>> = "collision";
+    for (let attempt = 0; attempt < 25; attempt++) {
+      code = giftCodeForPayment(payment.id, giftPurchaseSecret(), attempt);
+      state = await claimGiftDelivery(payment.id, code, session.zip);
+      if (state !== "collision") break;
+    }
+    if (state === "collision") throw Error("Certificate allocation exhausted");
     if (state === "pending") return reply({error: deliveryPending}, 409);
     if (state === "send") {
       // Both sandbox and production require a fully paid Square order. For
       // sandbox, route emails only to the practice's configured test inbox.
-      await sendEmail({to, fromName: BUSINESS_NAME, fromAddress: PUBLIC_CONTACT_EMAIL, ...renderGiftEmail(delivery, session.zip, code)});
+      await sendEmail({to, fromName: BUSINESS_NAME, fromAddress: PUBLIC_CONTACT_EMAIL, ...renderGiftEmail(delivery, session.zip, code, giftRedeemUrl())});
       await markGiftSent(payment.id);
     }
     const res = reply({sent: true});
