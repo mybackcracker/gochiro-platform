@@ -1,7 +1,7 @@
 import "next/dist/compiled/server-only";
 import { giftLedgerConfigured } from "./giftLedger";
 import { giftQuote } from "./giftCertificates";
-import { validSquareId, isVerifiedGiftPayment, type GiftSession, type SquareGiftPayment } from "./giftPurchaseCore";
+import { resolveGiftRedeemUrl, validSquareId, isVerifiedGiftPayment, type GiftSession, type SquareGiftPayment } from "./giftPurchaseCore";
 
 export const GIFT_SESSION_COOKIE = "__Host-gcm-gift";
 const SESSION_MAX_AGE = 7 * 24 * 60 * 60;
@@ -13,7 +13,7 @@ export function giftPurchaseConfigured(): boolean {
   try {
     const u = new URL(origin);
     validOrigin = u.protocol === "https:" && u.origin === origin && !u.username && !u.password &&
-      (environment === "production" ? ["www.gochiromobile.com", "gochiromobile.com"].includes(u.hostname) : u.hostname.endsWith(".vercel.app"));
+      (environment === "production" ? ["www.gochiromobile.com", "gochiromobile.com"].includes(u.hostname) : (u.hostname.endsWith(".vercel.app") || ["www.gochiromobile.com", "gochiromobile.com"].includes(u.hostname))) && !u.port;
   } catch {}
   return giftLedgerConfigured() && process.env.GOCHIRO_GIFT_PURCHASE_ENABLED === "true" && validOrigin &&
     (environment === "production" || (environment === "sandbox" && process.env.VERCEL_ENV !== "production" && !!process.env.GOCHIRO_GIFT_TEST_EMAIL)) &&
@@ -26,6 +26,9 @@ export function giftPurchaseSecret(): string {
 }
 export function giftOriginMatches(origin: string | null): boolean {
   return giftPurchaseConfigured() && origin === process.env.GOCHIRO_GIFT_RETURN_ORIGIN;
+}
+export function giftRedeemUrl(): string {
+  return resolveGiftRedeemUrl(squareEnvironment(), process.env.GOCHIRO_GIFT_RETURN_ORIGIN || "");
 }
 function squareEnvironment(): GiftSession["environment"] {
   if (!giftPurchaseConfigured()) throw Error("Gift purchases unavailable");
