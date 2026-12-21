@@ -132,26 +132,35 @@ function giftTransaction_(request) {
 
   if (!["validate", "reserve"].includes(request.action) ||
       !/^[0-9a-f]{64}$/.test(request.codeHash || "") || !/^\d{5}$/.test(request.zip || "")) return invalid;
+  const cache = CacheService.getScriptCache();
+  const now = Date.now();
+  const keys = ["gift-fail-global", "gift-fail-zip-" + request.zip];
+  const windows = keys.map(key => JSON.parse(cache.get(key) || "[]").filter(t => t > now - 900000));
+  if (windows[0].length >= 60 || windows[1].length >= 20) return {ok: false, reason: "rate_limited"};
+  const failed = (result) => {
+    keys.forEach((key, i) => cache.put(key, JSON.stringify(windows[i].concat(now)), 900));
+    return result;
+  };
   const allCredits = giftRows_(credits, GIFT_HEADERS.length);
   const matches = allCredits.filter(row => row[0] === request.codeHash);
-  if (matches.length !== 1) return invalid;
+  if (matches.length !== 1) return failed(invalid);
   const [hash, zip, visit, total, status, paymentId] = matches[0];
   // Duplicate payment IDs or credit hashes must fail closed.
   if (zip !== request.zip || status !== "ACTIVE" || !paymentId ||
       allCredits.filter(row => row[5] === paymentId).length !== 1 ||
-      !((visit === "new-patient" && total === "1") || (visit === "maintenance" && total === "2"))) return invalid;
+      !((visit === "new-patient" && total === "1") || (visit === "maintenance" && total === "2"))) return failed(invalid);
   const related = records.filter(row => row[1] === hash);
-  if (related.some(row => !["HELD", "BOOKED", "RELEASED", "USED"].includes(row[3]))) return invalid;
+  if (related.some(row => !["HELD", "BOOKED", "RELEASED", "USED"].includes(row[3]))) return failed(invalid);
   const used = related.filter(row => row[3] !== "RELEASED");
   const remaining = Number(total) - used.length;
-  if (remaining < 1) return invalid;
+  if (remaining < 1) return failed(invalid);
   if (request.action === "validate") return { ok: true, gift: { visit, remaining } };
 
   if (request.visit !== visit || !/^[0-9a-f-]{36}$/.test(request.reservationId || "") ||
       !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(request.start || "") ||
-      !Number.isFinite(Date.parse(request.start))) return invalid;
+      !Number.isFinite(Date.parse(request.start))) return failed(invalid);
   if (records.some(row => row[0] === request.reservationId) ||
-      used.some(row => row[2] === request.start)) return conflict;
+      used.some(row => row[2] === request.start)) return failed(conflict);
   reservations.appendRow([request.reservationId, hash, request.start, "HELD", new Date().toISOString(), ""]);
   SpreadsheetApp.flush();
   return { ok: true };
