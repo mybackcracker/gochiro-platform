@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createAppointment, isSlotStillFree } from "@/lib/googleCalendar";
 import { completeBookedAppointment } from "@/lib/bookingCompletion";
-import { giftLedgerConfigured, reserveGift, confirmGift } from "@/lib/giftLedger";
+import { giftLedgerConfigured, reserveGift, confirmGift, releaseGift, GiftRateLimitError } from "@/lib/giftLedger";
+import { giftRateLimited, recordGiftFailure, resetGiftIp, giftRateLimitHeaders } from "@/lib/giftRateLimit";
 import { normalizeGiftCode, normalizeGiftZip, giftVisitAllowed, type GiftVisit } from "@/lib/giftRedemption";
 import { createGroupCheckoutLink } from "@/lib/squareCheckout";
 import {
@@ -116,13 +117,17 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "That visit type is not offered on this day." }, { status: 400 });
   }
 
+  const limited = () => NextResponse.json({error: "Too many attempts. Try again later."}, {status: 429, headers: giftRateLimitHeaders});
   let gift: { code: string; zip: string; visit: GiftVisit } | undefined;
   if (giftCertificate !== undefined) {
     if (!giftLedgerConfigured()) return NextResponse.json({ error: "Online gift redemption is unavailable." }, { status: 503 });
     const code = normalizeGiftCode(giftCertificate?.code);
     const zip = normalizeGiftZip(giftCertificate?.zip);
+    const rateZip = zip || "invalid";
+    if (giftRateLimited(req.headers, rateZip)) return limited();
     if (!code || !zip || zip !== addressZip.trim() || addressState.trim().toUpperCase() !== "PA" ||
         !giftVisitAllowed(zip, visit, region, dayOfWeek)) {
+      recordGiftFailure(req.headers, rateZip);
       return NextResponse.json({ error: "The certificate must be used for its covered weekday visit and service ZIP." }, { status: 400 });
     }
     gift = { code, zip, visit };
@@ -187,6 +192,7 @@ export async function POST(req: NextRequest) {
     if (gift) {
       reservationId = crypto.randomUUID();
       if (!(await reserveGift({ ...gift, reservationId, start: startTime.toISOString() }))) {
+        recordGiftFailure(req.headers, gift.zip);
         return NextResponse.json({ error: "This certificate has no available credit for this visit, or already has a reservation for this time. Contact us if you believe this is incorrect." }, { status: 422 });
       }
     }
@@ -197,7 +203,15 @@ export async function POST(req: NextRequest) {
       end: endTime,
       groupComposition: composition ?? undefined,
       giftReservationId: reservationId,
+    }).catch(async (error: unknown) => {
+      const status = (error as {response?: {status?: number}})?.response?.status;
+      if (reservationId && typeof status === "number" && status >= 400 && status < 500 && ![408,409,429].includes(status)) {
+        await releaseGift(reservationId);
+        reservationId = undefined;
+      }
+      throw error;
     });
+    if (gift) resetGiftIp(req.headers);
 
     if (reservationId) {
       try {
@@ -251,7 +265,8 @@ export async function POST(req: NextRequest) {
     );
 
     return NextResponse.json({ success: true, paymentLink: groupPaymentLink });
-  } catch {
+  } catch (error) {
+    if (error instanceof GiftRateLimitError) return limited();
     if (reservationId) {
       console.error("Gift booking outcome needs reconciliation:", reservationId);
       return NextResponse.json({ error: "We could not confirm the booking outcome. Please contact us before trying to book again; your credit may be reserved." }, { status: 503 });
