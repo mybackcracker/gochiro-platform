@@ -25,9 +25,9 @@ test("only the completed exact unrefunded payment for the signed order and locat
     {...payment, tip_money: {amount: 100, currency: "USD"}}, {...payment, refund_ids: ["refund"]},
   ]) assert.equal(isVerifiedGiftPayment(bad, session, "location"), false);
 });
-test("one deterministic unguessable certificate per payment; HTML names escaped and price omitted", () => {
+test("deterministic short certificate candidate per payment; HTML names escaped and price omitted", () => {
   const code = giftCodeForPayment("synthetic-payment", secret);
-  assert.match(code, /^GCM-[A-F0-9]{24}$/);
+  assert.match(code, /^MOVE\d{4}$/);
   assert.equal(giftCodeForPayment("synthetic-payment", secret), code);
   assert.notEqual(giftCodeForPayment("another-payment", secret), code);
   const person = normalizeGiftDelivery({recipient: "<Alex>", purchaser: "Sam & Kim", destination: "recipient", email: "example@example.com"})!;
