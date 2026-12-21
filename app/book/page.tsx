@@ -804,7 +804,7 @@ export default function BookPage() {
             <p className="mt-2 text-muted">Enter the certificate number and service ZIP shown on your certificate. Choose an available weekday appointment with no additional visit payment.</p>
             <form className="mt-6 space-y-4" onSubmit={e => { e.preventDefault(); void continueGift(); }}>
               <label className="block text-sm font-semibold text-ink">Certificate number
-                <input autoComplete="off" spellCheck={false} value={giftCode} disabled={giftLoading} onChange={e => setGiftCode(e.target.value)} placeholder="GCM-…" className="mt-2 w-full rounded-xl border border-line p-3 text-base" />
+                <input autoComplete="off" spellCheck={false} value={giftCode} disabled={giftLoading} onChange={e => setGiftCode(e.target.value)} placeholder="e.g., MOVE4827" className="mt-2 w-full rounded-xl border border-line p-3 text-base" />
               </label>
               <label className="block text-sm font-semibold text-ink">Service ZIP
                 <input inputMode="numeric" value={zip} disabled={giftLoading} onChange={e => setZip(e.target.value.replace(/\D/g, "").slice(0, 5))} placeholder="5-digit ZIP" className="mt-2 w-full rounded-xl border border-line p-3 text-base" />
