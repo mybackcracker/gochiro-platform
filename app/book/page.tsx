@@ -4,7 +4,7 @@ import { matchesWeekendDay, weekendDates, type WeekendDay } from "@/lib/weekendB
 import { zipRoute, locationRequestPath } from "@/lib/zipRouting";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { giftRedemptionEnabled, validGiftEntitlement, type GiftEntitlement } from "@/lib/giftRedemption";
+import { giftRedemptionEnabled, normalizeGiftCode, normalizeGiftZip, validGiftEntitlement, type GiftEntitlement } from "@/lib/giftRedemption";
 import { useRouter } from "next/navigation";
 import {
   INTAKE_URL,
@@ -266,7 +266,13 @@ export default function BookPage() {
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const start = params.get("start");
-    const initialZip = params.get("zip") || "";
+    const fragment = new URLSearchParams(window.location.hash.slice(1));
+    const linkedCode = start === "gift" ? normalizeGiftCode(fragment.get("code")) : null;
+    const linkedZip = start === "gift" ? normalizeGiftZip(fragment.get("zip")) : null;
+    if (start === "gift" && (fragment.has("code") || fragment.has("zip"))) {
+      window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search);
+    }
+    const initialZip = linkedCode && linkedZip ? linkedZip : params.get("zip") || "";
     const initialRegion = /^\d{5}$/.test(initialZip) ? findRegion(initialZip) : null;
     // Reading a one-time deep-link param from the URL at mount and syncing it
     // into state is exactly the "external system" case this rule's own docs
@@ -278,6 +284,7 @@ export default function BookPage() {
       setRegion(initialRegion);
     }
     if (start === "gift" && giftRedemptionEnabled) {
+      if (linkedCode && linkedZip) setGiftCode(linkedCode);
       setStep("gift");
     } else if (start === "new") {
       setPatientType("new");
