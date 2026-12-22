@@ -1,6 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createAppointment, isSlotStillFree } from "@/lib/googleCalendar";
 import { completeBookedAppointment } from "@/lib/bookingCompletion";
+import { giftLedgerConfigured, reserveGift, confirmGift, releaseGift, GiftRateLimitError } from "@/lib/giftLedger";
+import { giftRateLimited, recordGiftFailure, resetGiftIp, giftRateLimitHeaders } from "@/lib/giftRateLimit";
+import { normalizeGiftCode, normalizeGiftZip, giftVisitAllowed, type GiftVisit } from "@/lib/giftRedemption";
 import { createGroupCheckoutLink } from "@/lib/squareCheckout";
 import {
   VISITS,
@@ -31,6 +34,7 @@ interface BookRequestBody {
   addressCity: string;
   addressState: string;
   addressZip: string;
+  giftCertificate?: { code: string; zip: string };
   // Group Visit only:
   newCount?: number;
   existingCount?: number;
@@ -59,6 +63,7 @@ export async function POST(req: NextRequest) {
     addressZip,
     newCount,
     existingCount,
+    giftCertificate,
   } = body;
 
   if (!region || !VALID_REGIONS.includes(region)) {
@@ -112,6 +117,22 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "That visit type is not offered on this day." }, { status: 400 });
   }
 
+  const limited = () => NextResponse.json({error: "Too many attempts. Try again later."}, {status: 429, headers: giftRateLimitHeaders});
+  let gift: { code: string; zip: string; visit: GiftVisit } | undefined;
+  if (giftCertificate !== undefined) {
+    if (!giftLedgerConfigured()) return NextResponse.json({ error: "Online gift redemption is unavailable." }, { status: 503 });
+    const code = normalizeGiftCode(giftCertificate?.code);
+    const zip = normalizeGiftZip(giftCertificate?.zip);
+    const rateZip = zip || "invalid";
+    if (giftRateLimited(req.headers, rateZip)) return limited();
+    if (!code || !zip || zip !== addressZip.trim() || addressState.trim().toUpperCase() !== "PA" ||
+        !giftVisitAllowed(zip, visit, region, dayOfWeek)) {
+      recordGiftFailure(req.headers, rateZip);
+      return NextResponse.json({ error: "The certificate must be used for its covered weekday visit and service ZIP." }, { status: 400 });
+    }
+    gift = { code, zip, visit };
+  }
+
   // Enforce weekend hours again at booking time so a crafted request cannot
   // bypass the slot endpoint.
   if (dayOfWeek === 0 || dayOfWeek === 6) {
@@ -139,6 +160,7 @@ export async function POST(req: NextRequest) {
   const durationMin = composition ? groupVisitDurationMin(composition) : VISITS[visit].durationMin;
   const endTime = new Date(startTime.getTime() + durationMin * 60000);
 
+  let reservationId: string | undefined;
   try {
     // Recheck availability right before writing — closes the gap between
     // when the patient loaded the slot list and when they hit confirm.
@@ -164,13 +186,42 @@ export async function POST(req: NextRequest) {
       addressZip: addressZip.trim(),
     };
 
+    // The ledger holds the credit atomically before any calendar write.
+    // A network failure may mean a hold/write succeeded; do not release it
+    // automatically or retry a potentially already-booked appointment.
+    if (gift) {
+      reservationId = crypto.randomUUID();
+      if (!(await reserveGift({ ...gift, reservationId, start: startTime.toISOString() }))) {
+        recordGiftFailure(req.headers, gift.zip);
+        return NextResponse.json({ error: "This certificate has no available credit for this visit, or already has a reservation for this time. Contact us if you believe this is incorrect." }, { status: 422 });
+      }
+    }
     const event = await createAppointment({
       ...trimmedInput,
       visitLabel: VISITS[visit].label,
       start: startTime,
       end: endTime,
       groupComposition: composition ?? undefined,
+      giftReservationId: reservationId,
+    }).catch(async (error: unknown) => {
+      const status = (error as {response?: {status?: number}})?.response?.status;
+      if (reservationId && typeof status === "number" && status >= 400 && status < 500 && ![408,409,429].includes(status)) {
+        await releaseGift(reservationId);
+        reservationId = undefined;
+      }
+      throw error;
     });
+    if (gift) resetGiftIp(req.headers);
+
+    if (reservationId) {
+      try {
+        await confirmGift(reservationId);
+      } catch {
+        // Held credits still count against the balance. Reconcile the
+        // reservation with the private calendar entry before restoring it.
+        console.error("Gift reservation needs reconciliation:", reservationId);
+      }
+    }
 
     // Group Visit payment is optional at booking time, but when Square is
     // configured we create one dynamic hosted checkout for the exact server-
@@ -202,7 +253,7 @@ export async function POST(req: NextRequest) {
     // booking into an error response for the patient.
     await completeBookedAppointment(
       event.id ?? undefined,
-      { ...trimmedInput, start: startTime },
+      { ...trimmedInput, start: startTime, prepaid: Boolean(reservationId) },
       composition
         ? {
           ...trimmedInput,
@@ -214,7 +265,12 @@ export async function POST(req: NextRequest) {
     );
 
     return NextResponse.json({ success: true, paymentLink: groupPaymentLink });
-  } catch {
+  } catch (error) {
+    if (error instanceof GiftRateLimitError) return limited();
+    if (reservationId) {
+      console.error("Gift booking outcome needs reconciliation:", reservationId);
+      return NextResponse.json({ error: "We could not confirm the booking outcome. Please contact us before trying to book again; your credit may be reserved." }, { status: 503 });
+    }
     return NextResponse.json({ error: "Unable to complete booking. Please try again." }, { status: 500 });
   }
 }

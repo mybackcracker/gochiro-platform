@@ -1,5 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
+import { giftPurchaseConfigured } from "@/lib/giftPurchase";
 import type { Metadata } from "next";
 import PageSearchSchema from "@/components/PageSearchSchema";
 import ZipChecker from "@/components/ZipChecker";
@@ -54,6 +55,7 @@ export default function HomePage() {
                 <h2 id="booking-heading">Check availability &amp; fees</h2>
                 <div className={styles.zip}><ZipChecker showGroupLinks={false} /></div>
               </div>
+              {(giftPurchaseConfigured()) && <Link href="/gift-certificates" className={styles.textLink}>Purchase a gift certificate</Link>}
               <p className={styles.contact}>Questions? <a href="sms:+16104940412">Text</a> or <a href="tel:+16104940412">call 610-494-0412</a>.</p>
             </div>
             <figure className={styles.heroPhoto}>

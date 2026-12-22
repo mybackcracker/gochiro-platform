@@ -117,3 +117,14 @@ test("the disabled secure-token feature cannot suppress the restored legacy inta
   assert(buildPatientTextEmail(data).includes(INTAKE_URL));
   assert(buildPatientHtmlEmail(data).includes(INTAKE_URL));
 });
+
+test("prepaid certificate email is free of payment links and preserves required intake", () => {
+  const data = { ...baseEmailData, visit: "new-patient" as const, visitLabel: "New Patient, First Visit", prepaid: true };
+  for (const message of [buildPatientTextEmail(data), buildPatientHtmlEmail(data)]) {
+    assert(message.includes("No additional payment is due"));
+    assert(message.includes(INTAKE_URL));
+    assert(!message.includes(baseEmailData.paymentLink));
+    assert(!message.includes("Venmo"));
+    assert(!message.includes("Payment must be made"));
+  }
+});

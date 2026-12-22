@@ -37,6 +37,7 @@ export interface BookingEmailInput {
   addressCity: string;
   addressState: string;
   addressZip: string;
+  prepaid?: boolean;
 }
 
 interface BookingEmailData {
@@ -54,6 +55,7 @@ interface BookingEmailData {
   arrivalStartStr: string;
   arrivalEndStr: string;
   price: number | null;
+  prepaid?: boolean;
   paymentLink: string;
   intakeLink?: string;
 }
@@ -104,7 +106,8 @@ function buildBookingEmailData(input: BookingEmailInput, intakeLink?: string): B
     arrivalStartStr: formatTime(arrivalStart),
     arrivalEndStr: formatTime(arrivalEnd),
     price: priceForDate(input.region, input.visit, appointmentDate),
-    paymentLink: appointmentDay === 0 || appointmentDay === 6 ? "" : paymentLinkFor(input.region, input.visit),
+    prepaid: input.prepaid === true,
+    paymentLink: input.prepaid || appointmentDay === 0 || appointmentDay === 6 ? "" : paymentLinkFor(input.region, input.visit),
     intakeLink,
   };
 }
@@ -161,7 +164,9 @@ export function buildPatientTextEmail(b: BookingEmailData): string {
   body += "\n\n";
 
   body += "PAYMENT\n";
-  if (b.price === null) {
+  if (b.prepaid) {
+    body += "Your visit is covered by your prepaid certificate. No additional payment is due for this visit.\n\n";
+  } else if (b.price === null) {
     body += "This visit bills directly to your insurance or claim. No payment is due from you at the time of the visit.\n\n";
   } else {
     body += `Visit fee: $${b.price}\n`;
@@ -220,7 +225,9 @@ export function buildPatientHtmlEmail(b: BookingEmailData): string {
   html += '<hr style="border:none;border-top:1px solid #dddddd;margin:20px 0;">';
   html += '<h2 style="font-size:18px;line-height:1.3;margin:0 0 10px 0;color:#173B57;">Payment</h2>';
 
-  if (b.price === null) {
+  if (b.prepaid) {
+    html += '<p style="margin:0 0 16px 0;">Your visit is covered by your prepaid certificate. No additional payment is due for this visit.</p>';
+  } else if (b.price === null) {
     html +=
       '<p style="margin:0 0 16px 0;">This visit bills directly to your insurance or claim. No payment is due from you at the time of the visit.</p>';
   } else {
@@ -258,7 +265,7 @@ export function buildPatientHtmlEmail(b: BookingEmailData): string {
 
 function buildDoctorEmail(b: BookingEmailData): { subject: string; text: string; html: string } {
   const subject = `New Booking: ${b.visitLabel} — ${b.regionLabel}`;
-  const feeStr = b.price === null ? "Bills to insurance/claim" : `$${b.price}`;
+  const feeStr = b.prepaid ? "Prepaid by certificate" : b.price === null ? "Bills to insurance/claim" : `$${b.price}`;
 
   let text = "New appointment booked:\n\n";
   text += `Patient: ${b.patientName}\n`;

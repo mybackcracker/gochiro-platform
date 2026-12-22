@@ -65,7 +65,7 @@ export async function GET(req: NextRequest) {
   }
 
   const dayOfWeek = dayOfWeekFromDateString(dateParam);
-  if (!isVisitAllowedOnDay(visit, dayOfWeek)) {
+  if ((searchParams.get("weekdayOnly") === "true" && (dayOfWeek === 0 || dayOfWeek === 6)) || !isVisitAllowedOnDay(visit, dayOfWeek)) {
     return NextResponse.json({ slots: [] });
   }
 

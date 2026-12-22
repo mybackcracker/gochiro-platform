@@ -1,3 +1,4 @@
+import { giftPurchaseConfigured } from "@/lib/giftPurchase";
 import { ARTICLES } from "@/lib/articles";
 import { CONDITIONS } from "@/lib/conditions";
 import { EXERCISES } from "@/lib/exercises";
@@ -30,6 +31,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     "/group-visits/premium",
     "/philosophy",
     "/pricing",
+    ...((giftPurchaseConfigured()) ? ["/gift-certificates"] : []),
     "/service-areas",
     "/touring-production-care",
     "/film-tv-production-care",
