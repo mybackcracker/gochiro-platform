@@ -15,6 +15,8 @@ const title = "Mobile Chiropractor in Delaware County, PA & Surrounding Areas";
 const description =
   "Chiropractic care focused on less pain, better movement and greater strength. Home, workplace and event visits in Delaware County, Chester County and Philadelphia by arrangement.";
 
+export const dynamic = "force-dynamic";
+
 export const metadata: Metadata = {
   alternates: { canonical: "/" },
   title,
@@ -36,6 +38,14 @@ export default function HomePage() {
       <PageSearchSchema path="/" name={title} description={description} />
       <JsonLd data={localBusinessSchema(Object.values(LOCAL_AREAS))} />
       <div className={styles.home}>
+        {giftPurchaseConfigured() && Date.now() < Date.parse("2026-12-26T00:00:00-05:00") && (
+          <aside aria-label="Christmas gift certificates" className="bg-navy px-4 py-4 text-white">
+            <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3">
+              <div><p className="font-heading text-lg font-bold">Christmas Gift Certificates Now Available</p><p className="text-sm">Give a chiropractic home visit. Delivered electronically — no shipping or shopping required.</p></div>
+              <Link href="/gift-certificates" className="rounded-lg bg-apricot px-4 py-3 font-bold text-navy">Purchase a Gift Certificate</Link>
+            </div>
+          </aside>
+        )}
         <section className={styles.hero} aria-labelledby="home-heading">
           <div className={`${styles.wrap} ${styles.heroGrid}`}>
             <div className={styles.heroCopy}>

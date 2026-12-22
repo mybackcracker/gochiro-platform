@@ -27,7 +27,7 @@ export default function GiftCertificatesPage() {
                 "Initial evaluation of their concerns, movement and function",
                 "Chiropractic treatment when clinically appropriate",
                 "Personalized recommendations for continued improvement",
-                "One standard weekday home visit",
+                "One weekday home visit (pricing varies by service area)",
               ].map(item => <li key={item} className="flex items-start gap-3"><span aria-hidden className="font-bold text-accent">✓</span><span>{item}</span></li>)}
             </ul>
             <p className="mt-6 text-sm text-muted">Dr. David DeFries, DC · Third-generation chiropractor · Practicing since 2003</p>

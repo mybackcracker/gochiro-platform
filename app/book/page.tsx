@@ -817,6 +817,7 @@ export default function BookPage() {
                 <input inputMode="numeric" value={zip} disabled={giftLoading} onChange={e => setZip(e.target.value.replace(/\D/g, "").slice(0, 5))} placeholder="5-digit ZIP" className="mt-2 w-full rounded-xl border border-line p-3 text-base" />
               </label>
               {giftError && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-900">{giftError}</p>}
+              {zip.length === 5 && !zipRegion && <p role="status" className="text-sm text-red-700">This ZIP is outside our online service area. Double-check the ZIP on your certificate or call <a href="tel:+16104940412" className="underline">610-494-0412</a>.</p>}
               <button type="submit" disabled={giftLoading || !giftCode.trim() || !zipRegion} className="w-full rounded-xl bg-navy px-5 py-4 text-lg font-semibold text-white disabled:bg-slate-300">{giftLoading ? "Checking certificate…" : "Find appointments"}</button>
               <p className="text-sm text-muted">Need help? <a className="underline" href="tel:6104940412">Call 610-494-0412.</a></p>
             </form>

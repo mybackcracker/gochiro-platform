@@ -49,15 +49,16 @@ export default function GiftPurchase({ purchaseReady }: { purchaseReady: boolean
             <div className="flex flex-wrap items-end justify-between gap-3">
               <div>
                 <p className="text-sm font-semibold text-muted">New patient · Weekday home visit</p>
-                <p className="mt-1 text-sm text-ink">Service ZIP: {quote.zip}</p>
+                <p className="mt-1 text-sm text-ink">Service ZIP: {quote.zip} · {quote.tier === "premium" ? "Extended service area" : "Standard service area"}</p>
               </div>
               <p className="font-heading text-4xl font-extrabold text-navy">${quote.price}</p>
             </div>
             {purchaseReady ? (
               <>
-                <p className="mt-5 text-sm leading-relaxed text-muted">Pay securely through Square. After payment, personalize your certificate and choose whether to email it to yourself or the recipient.</p>
+                <p className="mt-5 text-sm leading-relaxed text-muted">Pricing is based on the service location, not the level of clinical care. Pay securely through Square.</p>
                 <button disabled={busy} className={primary + " mt-4 disabled:opacity-50"} onClick={checkout}>{busy ? "Opening Square…" : "Purchase securely with Square"}</button>
                 {error && <p role="alert" className="mt-2 text-sm text-red-700">{error}</p>}
+                <p className="mt-3 text-sm leading-relaxed text-muted">After checkout, personalize your certificate and have it emailed to the recipient or to yourself to print and give in person.</p>
                 <p className="mt-2 text-center text-xs text-muted">One visit. No appointment or medical information required to buy.</p>
               </>
             ) : (
@@ -71,6 +72,7 @@ export default function GiftPurchase({ purchaseReady }: { purchaseReady: boolean
             <p className="font-semibold text-navy">This ZIP is outside our regular online booking area.</p>
             <p className="mt-2 text-sm leading-relaxed text-muted">Please contact us to confirm service availability and the price before purchasing a certificate.</p>
             <a className={primary + " mt-4"} href="sms:+16104940412">Request a quote by text</a>
+            <p className="mt-3 text-sm text-muted">Or call <a className="font-semibold underline" href="tel:+16104940412">610-494-0412</a> or <a className="font-semibold underline" href="/contact">contact us online</a>.</p>
           </>
         ) : (
           <p className="text-sm text-muted">Enter a five-digit ZIP code to see your gift price.</p>

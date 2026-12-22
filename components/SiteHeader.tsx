@@ -11,6 +11,7 @@ const NAV_LINKS = [
   { href: "/treatments", label: "Treatments" },
   { href: "/what-to-expect", label: "Your Visit" },
   { href: "/service-areas", label: "Service Areas" },
+  { href: "/gift-certificates", label: "Gift Certificates" },
 ];
 
 export default function SiteHeader({ locationRequest = false }: { locationRequest?: boolean }) {
