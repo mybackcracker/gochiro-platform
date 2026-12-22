@@ -18,8 +18,10 @@ export class GiftRateLimitError extends Error {}
 export function giftLedgerConfigured(): boolean {
   const url = process.env.GOCHIRO_GIFT_LEDGER_URL || "";
   const secret = process.env.GOCHIRO_GIFT_LEDGER_SECRET || "";
-  return giftRedemptionEnabled && /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/.test(url) &&
-    /^[0-9a-f]{64}$/.test(secret);
+  const urlValid = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/.test(url);
+  const secretValid = /^[0-9a-f]{64}$/.test(secret);
+  if (!giftRedemptionEnabled || !urlValid || !secretValid) console.warn("Gift ledger readiness", { enabled: giftRedemptionEnabled, urlValid, secretValid });
+  return giftRedemptionEnabled && urlValid && secretValid;
 }
 
 async function callGiftLedger(request: GiftRequest): Promise<Result> {
