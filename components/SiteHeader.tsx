@@ -10,6 +10,7 @@ const NAV_LINKS = [
   { href: "/conditions", label: "Conditions" },
   { href: "/treatments", label: "Treatments" },
   { href: "/what-to-expect", label: "Your Visit" },
+  { href: "/forms", label: "Forms" },
   { href: "/service-areas", label: "Service Areas" },
   { href: "/gift-certificates", label: "Gift Certificates" },
 ];
