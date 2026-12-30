@@ -1,6 +1,7 @@
 import PageSearchSchema from "@/components/PageSearchSchema";
 import type { Metadata } from "next";
-import { ChoiceCard, Container, PageHeader, Section } from "@/components/ui";
+import Link from "next/link";
+import { Container } from "@/components/ui";
 
 export const metadata: Metadata = {
   alternates: { canonical: "/forms" },
@@ -10,51 +11,66 @@ export const metadata: Metadata = {
 
 const FORMS = [
   {
-    title: "Tour & Event Patient Intake",
-    description:
-      "A shorter intake for patients receiving care during a tour, production or sponsored event.",
-    href: "/tour-intake",
-    cta: "Open Tour & Event Intake",
-  },
-  {
-    title: "Patient Intake Form",
-    description:
-      "Complete your health history, current concerns, consent and required acknowledgments before your visit.",
+    title: "New Patient Intake Form",
+    description: "Health history, current concerns, consent and acknowledgments.",
     href: "/intake",
-    cta: "Open Patient Intake",
   },
   {
     title: "Group Visit New Patient Intake",
-    description:
-      "Read Group Visit guidance, then complete the regular patient intake. Each new patient uses the same link and submits their own form.",
+    description: "Read the guidance. Each new patient submits their own intake.",
     href: "/group-intake",
-    cta: "Read Guidance & Open Intake",
+  },
+  {
+    title: "Tour & Event Patient Intake",
+    description: "Short intake for tours, productions and sponsored events.",
+    href: "/tour-intake",
   },
 ];
 
 export default function FormsPage() {
   return (
-    <><PageSearchSchema path={"/forms"} name={"Patient Forms — Go Chiro Mobile"} description={"Access Go Chiro Mobile patient forms securely from your phone or computer."} type="CollectionPage" /><Section tone="white" className="pt-14 pb-16 sm:pt-20 sm:pb-24">
-      <Container>
-        <PageHeader
-          eyebrow="Forms"
-          title="Go Chiro Mobile Patient Forms"
-          lede="Select the form you need. Forms can be completed securely from a phone, tablet or computer."
-        />
-
-        <div className="mt-10 grid max-w-3xl gap-6 sm:grid-cols-2">
-          {FORMS.map((form) => (
-            <ChoiceCard
-              key={form.href}
-              title={form.title}
-              description={form.description}
-              href={form.href}
-              cta={form.cta}
-              emphasizeCta
-            />
-          ))}
-        </div>
-      </Container>
-    </Section></>
+    <>
+      <PageSearchSchema
+        path="/forms"
+        name="Patient Forms — Go Chiro Mobile"
+        description="Access Go Chiro Mobile patient forms securely from your phone or computer."
+        type="CollectionPage"
+      />
+      <section className="bg-[#fffdf8] py-7 text-ink sm:py-10">
+        <Container>
+          <div className="max-w-3xl">
+            <h1 className="text-3xl font-extrabold tracking-tight text-ink sm:text-4xl">
+              Patient Forms
+            </h1>
+            <p className="mt-2 text-sm text-muted sm:text-base">
+              Select the form for your visit.
+            </p>
+            <ul className="mt-5 space-y-2">
+              {FORMS.map((form) => (
+                <li key={form.href}>
+                  <Link
+                    href={form.href}
+                    prefetch={false}
+                    className="group flex items-center justify-between gap-3 rounded-lg border border-line bg-white px-4 py-3 transition-colors hover:border-navy hover:bg-cream focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy focus-visible:ring-offset-2 sm:px-5"
+                  >
+                    <div className="min-w-0">
+                      <h2 className="text-base font-bold leading-snug text-navy sm:text-lg">
+                        {form.title}
+                      </h2>
+                      <p className="mt-1 text-sm leading-snug text-muted">
+                        {form.description}
+                      </p>
+                    </div>
+                    <span aria-hidden className="shrink-0 font-semibold text-navy">
+                      Open →
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </Container>
+      </section>
+    </>
   );
 }
