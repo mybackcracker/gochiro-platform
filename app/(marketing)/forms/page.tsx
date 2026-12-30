@@ -68,6 +68,12 @@ export default function FormsPage() {
                 </li>
               ))}
             </ul>
+            {process.env.GOCHIRO_GROUP_CHECKIN_ENABLED === "true" &&
+              /^[A-Za-z0-9_-]{20,}$/.test(process.env.GOCHIRO_GROUP_CHECKIN_SHEET_ID ?? "") && (
+              <p className="mt-5 text-sm text-muted">
+                Here for a group visit? Scan the check-in QR code provided at your visit.
+              </p>
+            )}
           </div>
         </Container>
       </section>
